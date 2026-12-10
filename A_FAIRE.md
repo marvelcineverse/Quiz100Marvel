@@ -1,6 +1,6 @@
-# À faire (validé, pas encore développé)
+# À faire
 
-## Fait (11/12)
+## Fait (10/12)
 
 - Carte « Viewers » côté admin (top 10, équipes).
 - Joueur : classement des joueurs (+ équipes en Phase 2) après chaque révélation.
