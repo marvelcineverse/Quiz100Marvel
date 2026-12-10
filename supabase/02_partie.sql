@@ -1113,9 +1113,9 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Mode test (case « Mode test » des réglages)
 -- ---------------------------------------------------------------------------
--- Réponses aléatoires pour les joueurs sollicités et les viewers qui n'ont pas encore répondu
--- (une chance sur deux de répondre juste, pour des classements variés)
-create function public.quiz_admin_test_reponses(p_code text)
+-- Réponses aléatoires (une chance sur deux de répondre juste, pour des classements variés)
+-- p_cible : 'viewers' (viewers qui n'ont pas encore répondu) ou 'joueurs' (joueurs sollicités)
+create function public.quiz_admin_test_reponses(p_code text, p_cible text default 'viewers')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_partie uuid := quiz_partie_active();
@@ -1132,7 +1132,7 @@ begin
   v_ecoule := (extract(epoch from clock_timestamp() - v_t.ouverte_le) * 1000)::int;
   v_duree := greatest(1, (extract(epoch from v_t.fin_viewers - v_t.ouverte_le) * 1000)::int);
 
-  if v_t.etape = 'question' then
+  if p_cible = 'joueurs' and v_t.etape = 'question' then
     insert into quiz_reponses_joueurs (tour_id, joueur_id, choix, temps_ms)
     select v_t.id, j, case when random() < 0.5 then v_t.bonne_index else floor(random() * 4)::int end,
            greatest(500, (random() * v_ecoule)::int)
@@ -1141,7 +1141,7 @@ begin
     update quiz_tours set etape = 'fermee' where id = v_t.id;
   end if;
 
-  if v_t.phase <> 0 then
+  if p_cible = 'viewers' and v_t.phase <> 0 then
     insert into quiz_reponses_viewers (tour_id, viewer_id, choix, temps_ms)
     select v_t.id, w.id, case when random() < 0.5 then v_t.bonne_index else floor(random() * 4)::int end,
            500 + (random() * (least(v_ecoule, v_duree) - 500))::int

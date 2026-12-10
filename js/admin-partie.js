@@ -145,13 +145,15 @@ function afficherViewers() {
   const test = !!etat?.reglages?.mode_test;
   document.querySelectorAll('.mode-test').forEach(x => { x.hidden = !test; });
   $('#btn-test-reponses').disabled = !tourEnCours();
+  $('#btn-test-joueurs').disabled = !tourEnCours();
 }
 
 $('#form-test-viewers').addEventListener('submit', (e) => {
   e.preventDefault();
   action('quiz_admin_test_viewers', { p_nb: Number(e.target.nb.value) }, e.submitter).then(x => x && toast('Viewers fictifs créés'));
 });
-$('#btn-test-reponses').addEventListener('click', (e) => action('quiz_admin_test_reponses', {}, e.target));
+$('#btn-test-reponses').addEventListener('click', (e) => action('quiz_admin_test_reponses', { p_cible: 'viewers' }, e.target));
+$('#btn-test-joueurs').addEventListener('click', (e) => action('quiz_admin_test_reponses', { p_cible: 'joueurs' }, e.target));
 
 // ------------------------------------------------------------ question en cours
 function afficherTour() {
