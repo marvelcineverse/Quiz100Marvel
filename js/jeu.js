@@ -16,6 +16,12 @@ export const nomJoueur = (etat, id) => etat?.joueurs?.find(x => x.id === id)?.no
 export const COLONNES = ['A', 'B', 'C', 'D', 'E', 'F'];
 export const nomCase = (pos) => `${COLONNES[pos % 6]}${Math.floor(pos / 6) + 1}`;
 
+// Score d'équipe = moyenne des points de ses viewers (ex. « 4,5 pts »)
+export function scoreEquipe(n) {
+  const v = Number(n) || 0;
+  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} pt${v > 1 ? 's' : ''}`;
+}
+
 export function formatTemps(ms) {
   const s = (ms ?? 0) / 1000;
   return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')}`;

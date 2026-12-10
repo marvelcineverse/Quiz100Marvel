@@ -2,7 +2,7 @@
 import { rpc, configOk } from './supa.js';
 import {
   el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES, justification, rappelDefinitif, couleurEquipe,
-  couleurJoueur, nomJoueur, formatTemps, grille, classement,
+  couleurJoueur, nomJoueur, formatTemps, grille, classement, scoreEquipe,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -220,7 +220,7 @@ function classements() {
         el('span', {}, j.nom), el('span', { class: 'discret' }, formatTemps(j.temps_ms)), el('b', {}, `${j.score} pt${j.score > 1 ? 's' : ''}`))))),
     equipes.length ? el('section', {}, el('h3', {}, 'Équipes de viewers'),
       el('ol', { class: 'liste-classement' }, equipes.map(e => el('li', { class: e.joueur_id === moi.id ? 'moi' : '', style: `--c:${couleurEquipe(etat, e.numero)}` },
-        el('span', {}, `Équipe ${e.nom}`, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, `${e.score} pt${e.score > 1 ? 's' : ''}`))))) : null);
+        el('span', {}, `Équipe ${e.nom}`, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, scoreEquipe(e.score)))))) : null);
 }
 
 function attente() {

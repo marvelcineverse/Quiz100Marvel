@@ -69,8 +69,8 @@ propriétaire répondent à l'aveugle ; voleur juste +2 (le propriétaire rien),
 
 **Viewers** : 1 pt par bonne réponse en Phase 1, 2 en Phase 2 (réponses après 10 s refusées).
 Une équipe par joueur : au démarrage de la Phase 1, chaque viewer est rattaché à un joueur (répartition
-équilibrée ; un nouvel arrivant rejoint l'équipe la moins fournie). En Phase 2, une équipe marque +2 si
-plus de la moitié de ses membres répond juste (classement à part, aucun effet sur le score des joueurs).
+équilibrée ; un nouvel arrivant rejoint l'équipe la moins fournie). Score d'équipe = moyenne des points
+de ses viewers, dès la Phase 1 (classement pour le fun, aucun effet sur le score des joueurs).
 
 **Bonus** (3 par joueur pour toute la partie, Phases 1 et 2, réglable) : pendant une question où il doit
 répondre, le joueur touche « Bonus : avis de mon équipe ». À la fin du vote des viewers, il voit la réponse

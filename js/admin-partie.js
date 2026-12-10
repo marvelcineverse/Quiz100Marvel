@@ -2,7 +2,7 @@
 import { rpc } from './supa.js';
 import {
   el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES,
-  couleurJoueur, couleurEquipe, nomJoueur, nomCase, formatTemps, classement, grille,
+  couleurJoueur, couleurEquipe, scoreEquipe, nomJoueur, nomCase, formatTemps, classement, grille,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -129,11 +129,11 @@ function afficherViewers() {
   const nomEquipe = (n) => etat.equipes?.find(e => e.numero === n)?.nom;
   remplir($('#v-classements'),
     el('p', {}, el('b', {}, `${etat?.nb_viewers ?? 0} viewer${etat?.nb_viewers > 1 ? 's' : ''}`)),
-    equipes.length ? el('div', {}, el('h3', {}, 'Équipes'),
+    equipes.length ? el('div', {}, el('h3', {}, 'Équipes (moyenne par viewer)'),
       el('ol', { class: 'liste-joueurs' }, equipes.map(e => el('li', { style: `--c:${couleurEquipe(etat, e.numero)}` },
         el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)),
         el('span', { class: 'discret' }, formatTemps(e.temps_ms)),
-        el('b', {}, `${e.score} pt${e.score > 1 ? 's' : ''}`)))))
+        el('b', {}, scoreEquipe(e.score))))))
       : el('p', { class: 'discret' }, 'Les équipes (une par joueur) sont créées au démarrage de la Phase 1.'),
     el('h3', {}, 'Top 10'),
     top.length ? el('ol', { class: 'liste-joueurs' }, top.map(v => el('li', { style: v.equipe !== null ? `--c:${couleurEquipe(etat, v.equipe)}` : '' },

@@ -11,4 +11,3 @@
 ## Autres pistes
 
 - Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
-- Points d'équipe dès la Phase 1 ? (aujourd'hui : Phase 2 seulement)

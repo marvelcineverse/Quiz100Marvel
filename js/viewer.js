@@ -1,6 +1,6 @@
 // Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, justification, rappelDefinitif } from './jeu.js';
+import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, scoreEquipe, justification, rappelDefinitif } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
@@ -78,10 +78,10 @@ function classements() {
   const equipes = [...(etat?.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
   return el('div', { class: 'classements' },
     equipes.length ? el('section', {},
-      el('h3', {}, 'Équipes'),
+      el('h3', {}, 'Équipes (moyenne par viewer)'),
       el('ol', { class: 'liste-classement' }, equipes.map(e => el('li', {
         class: e.numero === moi?.equipe ? 'moi' : '', style: `--c:${couleurEquipe(etat, e.numero)}`,
-      }, el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, `${e.score} pts`))))) : null,
+      }, el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, scoreEquipe(e.score)))))) : null,
     top.length && top[0].score > 0 ? el('section', {},
       el('h3', {}, 'Top viewers'),
       el('ol', { class: 'liste-classement' }, top.filter(v => v.score > 0).map(v => el('li', { class: v.pseudo === moi?.pseudo ? 'moi' : '' },
@@ -124,12 +124,8 @@ function afficher(force = false) {
     statut = el('p', { class: 'statut' }, revele ? 'Question de départage entre joueurs' : 'Question de départage : seuls les joueurs répondent');
   } else if (revele) {
     const juste = monChoix === tour.bonne_index;
-    const equipeOk = moi.equipe !== null && moi.equipe !== undefined && tour.equipes_gagnantes?.includes(moi.equipe);
-    statut = el('div', {},
-      el('p', { class: `statut ${monChoix === null ? '' : juste ? 'ok' : 'ko'}` },
-        monChoix === null ? 'Pas de réponse cette fois.' : juste ? 'Bonne réponse !' : 'Raté !'),
-      tour.phase === 2 && moi.equipe_nom ? el('p', { class: 'discret' },
-        equipeOk ? `L'équipe ${moi.equipe_nom} marque des points !` : `L'équipe ${moi.equipe_nom} ne marque pas cette fois.`) : null);
+    statut = el('p', { class: `statut ${monChoix === null ? '' : juste ? 'ok' : 'ko'}` },
+      monChoix === null ? 'Pas de réponse cette fois.' : juste ? 'Bonne réponse !' : 'Raté !');
   } else if (ouvert) {
     statut = monChoix === null ? minuteur(tour.ouverte_le, tour.fin_viewers) : el('p', { class: 'statut' }, 'Réponse enregistrée ✓');
   } else {

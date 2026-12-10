@@ -3,7 +3,7 @@
 import { configOk } from './supa.js';
 import {
   el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES,
-  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe, justification,
+  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe, justification, scoreEquipe,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -89,12 +89,12 @@ function ecranViewers() {
         el('b', {}, `${pts(v.score)}`))))
         : el('p', { class: 'd-legende' }, 'Pas encore de points')),
     equipes.length ? el('section', {},
-      el('h2', {}, 'Équipes'),
+      el('h2', {}, 'Équipes'), el('p', { class: 'd-legende', style: 'margin:-6px 0 14px;text-align:left' }, 'Moyenne des points par viewer'),
       el('div', { class: 'd-equipes' }, equipes.map((e, i) => el('div', { class: 'd-equipe-carte', style: `--c:${couleurEquipe(etat, e.numero)}` },
         el('span', { class: 'd-rang-petit' }, String(i + 1)),
         el('span', { class: 'd-nom' }, e.nom),
         el('span', { class: 'd-membres' }, `${e.membres} membre${e.membres > 1 ? 's' : ''}`),
-        el('b', {}, `${pts(e.score)}`))))) : null);
+        el('b', {}, scoreEquipe(e.score)))))) : null);
 }
 
 function ecranPodium() {
@@ -114,7 +114,7 @@ function ecranPodium() {
     el('div', { class: 'd-podium-bas' },
       joueurs[3] ? el('span', {}, `4e : ${joueurs[3].nom} · ${pts(joueurs[3].score)}`) : null,
       viewer?.score > 0 ? el('span', {}, `Meilleur viewer : ${viewer.pseudo} · ${pts(viewer.score)}`) : null,
-      etat.partie.phase === 2 && equipe?.score > 0 ? el('span', { style: `color:${couleurEquipe(etat, equipe.numero)}` }, `Équipe gagnante : ${equipe.nom}`) : null));
+      equipe?.score > 0 ? el('span', { style: `color:${couleurEquipe(etat, equipe.numero)}` }, `Équipe gagnante : ${equipe.nom}`) : null));
 }
 
 function ecranGrille() {

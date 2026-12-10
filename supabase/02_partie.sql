@@ -60,7 +60,7 @@ create table public.quiz_parties (
   pts_droit       integer not null default 1,
   pts_viewer_p1   integer not null default 1,
   pts_viewer_p2   integer not null default 2,
-  pts_equipe      integer not null default 2,
+  pts_equipe      integer not null default 2,      -- inutilisé (score d'équipe = moyenne)
   nb_bonus        integer not null default 3,      -- bonus « avis de l'équipe » par joueur, Phases 1 et 2
   mode_test       boolean not null default false,  -- boutons de test (réponses aléatoires, viewers fictifs)
   version         integer not null default 0,
@@ -162,13 +162,6 @@ create table public.quiz_reponses_viewers (
 );
 create index quiz_reponses_viewers_viewer_idx on public.quiz_reponses_viewers (viewer_id);
 
-create table public.quiz_points_equipes (
-  tour_id  bigint not null references public.quiz_tours on delete cascade,
-  equipe   smallint not null,
-  points   integer not null,
-  temps_ms integer not null,
-  primary key (tour_id, equipe)
-);
 
 -- Bonus utilisés : le joueur consulte l'avis de son équipe pour ce tour
 create table public.quiz_bonus (
@@ -182,7 +175,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['quiz_bonus','quiz_parties','quiz_joueurs','quiz_equipes','quiz_viewers','quiz_tours',
-    'quiz_themes','quiz_cases','quiz_reponses_joueurs','quiz_reponses_viewers','quiz_points_equipes'] loop
+    'quiz_themes','quiz_cases','quiz_reponses_joueurs','quiz_reponses_viewers'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -273,8 +266,10 @@ begin
       from (select pseudo, score, temps_ms, equipe from quiz_viewers where partie_id = p.id
             order by score desc, temps_ms, rejoint_le limit 10) s), '[]'::jsonb),
     'equipes', coalesce((
+      -- score d'équipe = moyenne des points de ses viewers (classement pour le fun, dès la Phase 1)
       select jsonb_agg(jsonb_build_object('numero', e.numero, 'joueur_id', e.joueur_id, 'nom', e.nom,
-        'score', e.score, 'temps_ms', e.temps_ms,
+        'score', coalesce((select round(avg(w.score), 1) from quiz_viewers w where w.partie_id = p.id and w.equipe = e.numero), 0),
+        'temps_ms', coalesce((select round(avg(w.temps_ms)) from quiz_viewers w where w.partie_id = p.id and w.equipe = e.numero), 0),
         'membres', (select count(*) from quiz_viewers w where w.partie_id = p.id and w.equipe = e.numero))
         order by e.numero)
       from quiz_equipes e where e.partie_id = p.id), '[]'::jsonb),
@@ -318,8 +313,6 @@ begin
         select jsonb_build_array(count(*) filter (where choix = 0), count(*) filter (where choix = 1),
                                  count(*) filter (where choix = 2), count(*) filter (where choix = 3))
         from quiz_reponses_viewers where tour_id = t.id));
-      v := jsonb_set(v, '{tour,equipes_gagnantes}', coalesce((
-        select jsonb_agg(equipe) from quiz_points_equipes where tour_id = t.id), '[]'::jsonb));
     end if;
   end if;
   return v;
@@ -997,20 +990,7 @@ begin
     from quiz_reponses_viewers r where r.tour_id = v_t.id and r.viewer_id = w.id and r.correct;
   end if;
 
-  -- équipes (Phase 2) : points si plus de la moitié des membres répond juste
   if v_t.phase = 2 then
-    insert into quiz_points_equipes (tour_id, equipe, points, temps_ms)
-    select v_t.id, e.numero, v_p.pts_equipe,
-           coalesce((select avg(r.temps_ms)::int from quiz_reponses_viewers r join quiz_viewers w on w.id = r.viewer_id
-                     where r.tour_id = v_t.id and r.correct and w.equipe = e.numero), 0)
-    from quiz_equipes e
-    where e.partie_id = v_partie
-      and (select count(*) from quiz_reponses_viewers r join quiz_viewers w on w.id = r.viewer_id
-           where r.tour_id = v_t.id and r.correct and w.equipe = e.numero) * 2
-        > (select count(*) from quiz_viewers w where w.partie_id = v_partie and w.equipe = e.numero);
-    update quiz_equipes e set score = e.score + pe.points, temps_ms = e.temps_ms + pe.temps_ms
-    from quiz_points_equipes pe where pe.tour_id = v_t.id and pe.equipe = e.numero and e.partie_id = v_partie;
-
     update quiz_parties set tour_p2 = tour_p2 + 1 where id = v_partie;
   end if;
 
@@ -1037,8 +1017,6 @@ begin
     from quiz_reponses_joueurs r where r.tour_id = v_t.id and r.joueur_id = j.id;
     update quiz_viewers w set score = w.score - r.points, temps_ms = w.temps_ms - r.temps_ms
     from quiz_reponses_viewers r where r.tour_id = v_t.id and r.viewer_id = w.id and r.correct;
-    update quiz_equipes e set score = e.score - pe.points, temps_ms = e.temps_ms - pe.temps_ms
-    from quiz_points_equipes pe where pe.tour_id = v_t.id and pe.equipe = e.numero and e.partie_id = v_partie;
     if v_t.phase = 2 then
       update quiz_parties set tour_p2 = greatest(0, tour_p2 - 1) where id = v_partie;
     end if;
