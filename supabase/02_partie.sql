@@ -61,8 +61,7 @@ create table public.quiz_parties (
   pts_viewer_p1   integer not null default 1,
   pts_viewer_p2   integer not null default 2,
   pts_equipe      integer not null default 2,
-  nb_bonus        integer not null default 3,      -- bonus « avis de l'équipe » par joueur
-  bonus_phase1    boolean not null default false,  -- bonus utilisables dès la Phase 1
+  nb_bonus        integer not null default 3,      -- bonus « avis de l'équipe » par joueur, Phases 1 et 2
   mode_test       boolean not null default false,  -- boutons de test (réponses aléatoires, viewers fictifs)
   version         integer not null default 0,
   cree_le         timestamptz not null default now()
@@ -258,7 +257,7 @@ begin
     'maintenant', clock_timestamp(),
     'partie', jsonb_build_object('id', p.id, 'phase', p.phase, 'ecran', p.ecran,
       'duree_viewers', p.duree_viewers, 'tour_p2', p.tour_p2, 'nb_tours_p2', p.nb_tours_p2,
-      'afficher_themes', p.afficher_themes, 'nb_bonus', p.nb_bonus, 'bonus_phase1', p.bonus_phase1),
+      'afficher_themes', p.afficher_themes, 'nb_bonus', p.nb_bonus),
     'joueurs', coalesce((
       select jsonb_agg(jsonb_build_object('id', o.id, 'nom', o.nom, 'ordre', o.ordre, 'score', o.score,
                                           'temps_ms', o.temps_ms, 'rang', o.rang_effectif,
@@ -593,7 +592,7 @@ begin
   update quiz_parties set duree_viewers = v_p.duree_viewers, afficher_themes = v_p.afficher_themes,
     nb_tours_p2 = v_p.nb_tours_p2, pts_p1 = v_p.pts_p1, pts_p2 = v_p.pts_p2, pts_vol = v_p.pts_vol,
     pts_droit = v_p.pts_droit, pts_viewer_p1 = v_p.pts_viewer_p1, pts_viewer_p2 = v_p.pts_viewer_p2,
-    pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), bonus_phase1 = v_p.bonus_phase1, mode_test = v_p.mode_test
+    pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), mode_test = v_p.mode_test
   where id = v_partie;
   perform quiz_diffuser(v_partie, false);
   return quiz_admin_etat(p_code);
@@ -1069,8 +1068,8 @@ begin
   select * into v_p from quiz_parties where id = v_j.partie_id;
   select * into v_t from quiz_tours where id = p_tour for update;
   if not found or v_t.id is distinct from v_p.tour_courant then raise exception 'Cette question n''est plus en cours'; end if;
-  if v_t.phase = 0 or (v_t.phase = 1 and not v_p.bonus_phase1) then
-    raise exception 'Bonus indisponible sur cette question';
+  if v_t.phase = 0 then
+    raise exception 'Pas de bonus sur une question de départage';
   end if;
   if not (v_j.id = any (v_t.sollicites)) then raise exception 'Ce n''est pas à toi de répondre'; end if;
   if v_t.etape <> 'question' then raise exception 'Les réponses sont closes'; end if;

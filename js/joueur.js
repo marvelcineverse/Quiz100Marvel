@@ -103,9 +103,7 @@ async function chargerAide(tour) {
 }
 
 function blocBonus(tour, moiEtat, ouvert) {
-  const p = etat.partie;
-  const permis = tour.phase === 2 || (tour.phase === 1 && p.bonus_phase1);
-  if (!permis || tour.etape === 'revelee' || !tour.sollicites.includes(moi.id)) return null;
+  if (tour.phase === 0 || tour.etape === 'revelee' || !tour.sollicites.includes(moi.id)) return null;
   const aide = aides.get(tour.id);
   if (!aide && tour.bonus?.includes(moi.id)) { // rechargement de page
     aides.set(tour.id, { pret: false });
