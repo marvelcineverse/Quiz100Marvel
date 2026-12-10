@@ -18,6 +18,13 @@
 - Bien signaler : **un clic sur une proposition valide la réponse tout de suite, sans retour en arrière.**
   À rappeler aussi brièvement sur l'écran de question (ex. « Ta première réponse est définitive »).
 
+## Justification à la révélation
+
+- Afficher la colonne « Source / justification » **partout** au moment de la révélation :
+  diffusion, joueurs et viewers, sous la bonne réponse.
+- Uniquement si elle est remplie (beaucoup de questions n'en ont pas) : rien ne s'affiche sinon.
+- Jamais avant la révélation (elle peut contenir la réponse).
+
 ## Autres pistes
 
 - Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
