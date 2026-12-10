@@ -1,7 +1,10 @@
 // Écran de diffusion : capturé dans le logiciel de live (1920 x 1080).
+// Jamais de programme, jamais de bonne réponse avant la révélation (le serveur ne l'envoie pas).
 import { configOk } from './supa.js';
-import { el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES, COULEURS_JOUEURS } from './jeu.js';
-import { elementMedia } from './media.js';
+import {
+  el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES,
+  couleurJoueur, nomJoueur, formatTemps, classement, grille, COULEURS_EQUIPES,
+} from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 let etat = null;
@@ -16,21 +19,32 @@ function ajuster() {
 window.addEventListener('resize', ajuster);
 ajuster();
 
-const couleur = (i) => COULEURS_JOUEURS[i % COULEURS_JOUEURS.length];
+const ecranCourant = () => {
+  const e = etat?.partie?.ecran ?? 'accueil';
+  if (e === 'question' && !etat.tour) return etat.partie.phase === 2 ? 'grille' : 'accueil';
+  if (e === 'grille' && !etat.grille?.length) return 'accueil';
+  return e;
+};
 
 function afficherJoueurs() {
   const tour = etat?.tour;
+  const ecran = ecranCourant();
   const revele = tour?.etape === 'revelee';
-  $('#d-joueurs').replaceChildren(...(etat?.joueurs ?? []).map((j, i) => {
+  const surQuestion = ecran === 'question' && tour;
+  $('#d-joueurs').replaceChildren(...(etat?.joueurs ?? []).map(j => {
     let etiquette = null;
-    if (tour && !revele) {
-      etiquette = tour.ont_repondu.includes(j.id) ? el('span', { class: 'puce ok' }, 'A répondu') : el('span', { class: 'puce' }, '…');
-    } else if (revele) {
+    const sollicite = tour?.sollicites.includes(j.id);
+    if (surQuestion && sollicite && !revele) {
+      etiquette = tour.ont_repondu.includes(j.id) ? el('span', { class: 'puce ok' }, 'A répondu') : el('span', { class: 'puce' }, 'En réflexion…');
+    } else if (surQuestion && sollicite && revele) {
       const r = tour.reponses?.find(x => x.joueur_id === j.id);
-      etiquette = !r ? el('span', { class: 'puce' }, '—')
-        : el('span', { class: `puce ${r.correct ? 'ok' : 'ko'}` }, `${LETTRES[r.choix]} ${r.points > 0 ? `+${r.points}` : ''}`);
+      etiquette = !r ? el('span', { class: 'puce' }, 'Pas de réponse')
+        : el('span', { class: `puce ${r.correct ? 'ok' : 'ko'}` }, `${LETTRES[r.choix]} ${r.points > 0 ? `+${r.points}` : r.correct ? '✓' : '✗'}`);
+    } else if (ecran === 'grille' && etat.joueur_du_tour === j.id && !tour) {
+      etiquette = el('span', { class: 'puce ok' }, 'Choisit une case');
     }
-    return el('div', { class: 'd-joueur', style: `--c:${couleur(i)}` },
+    const actif = (surQuestion && sollicite) || (ecran === 'grille' && etat.joueur_du_tour === j.id);
+    return el('div', { class: `d-joueur ${surQuestion && !sollicite ? 'eteint' : ''} ${actif ? 'actif' : ''}`, style: `--c:${couleurJoueur(etat, j.id)}` },
       el('div', { class: 'd-joueur-nom' }, j.nom),
       el('div', { class: 'd-joueur-score' }, String(j.score)),
       etiquette);
@@ -42,78 +56,98 @@ function ecranAccueil() {
   const url = `${location.origin}${location.pathname.replace(/diffusion\.html$/, '')}viewer.html`;
   return el('div', { class: 'd-accueil' },
     el('div', { class: 'logo geant' }, 'Quiz du ', el('span', {}, 'Multivers')),
-    el('p', { class: 'd-sous-titre' }, '100% Marvel · Saga du Multivers'),
+    el('p', { class: 'd-sous-titre' }, '100% Marvel'),
     el('p', { class: 'd-invite' }, 'Jouez avec nous : ', el('b', {}, url.replace(/^https?:\/\//, ''))));
 }
 
 function ecranClassement() {
-  const joueurs = (etat.joueurs ?? []).map((j, i) => ({ ...j, c: couleur(i) })).sort((a, b) => b.score - a.score);
+  const joueurs = classement(etat.joueurs);
   const max = Math.max(1, ...joueurs.map(j => j.score));
   return el('div', { class: 'd-classement' },
     el('h2', {}, 'Classement'),
-    joueurs.map((j, rang) => el('div', { class: 'd-ligne', style: `--c:${j.c}` },
+    joueurs.map((j, rang) => el('div', { class: 'd-ligne', style: `--c:${couleurJoueur(etat, j.id)}` },
       el('span', { class: 'd-rang' }, String(rang + 1)),
       el('span', { class: 'd-nom' }, j.nom),
       el('span', { class: 'd-barre' }, el('span', { style: `width:${(j.score / max) * 100}%` })),
       el('span', { class: 'd-pts' }, `${j.score} pts`),
-      el('span', { class: 'd-equipe' }, `${j.nb_viewers} viewer${j.nb_viewers > 1 ? 's' : ''}`))));
+      el('span', { class: 'd-equipe' }, formatTemps(j.temps_ms)))));
+}
+
+function ecranViewers() {
+  const top = (etat.top_viewers ?? []).filter(v => v.score > 0);
+  const equipes = [...(etat.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
+  const enP2 = etat.partie.phase === 2;
+  return el('div', { class: 'd-viewers-ecran' },
+    el('section', {},
+      el('h2', {}, 'Top viewers'),
+      top.length ? el('ol', { class: 'd-top' }, top.map((v, i) => el('li', {},
+        el('span', { class: 'd-rang-petit' }, String(i + 1)),
+        el('span', { class: 'd-nom' }, v.pseudo),
+        enP2 && v.equipe !== null ? el('span', { class: 'pastille-couleur', style: `background:${COULEURS_EQUIPES[v.equipe]}` }) : null,
+        el('b', {}, `${v.score} pts`))))
+        : el('p', { class: 'd-legende' }, 'Pas encore de points')),
+    enP2 && equipes.length ? el('section', {},
+      el('h2', {}, 'Équipes'),
+      el('div', { class: 'd-equipes' }, equipes.map((e, i) => el('div', { class: 'd-equipe-carte', style: `--c:${COULEURS_EQUIPES[e.numero]}` },
+        el('span', { class: 'd-rang-petit' }, String(i + 1)),
+        el('span', { class: 'd-nom' }, e.nom),
+        el('span', { class: 'd-membres' }, `${e.membres} membre${e.membres > 1 ? 's' : ''}`),
+        el('b', {}, `${e.score} pts`))))) : null);
+}
+
+function ecranGrille() {
+  const p = etat.partie;
+  const fini = p.tour_p2 >= p.nb_tours_p2;
+  const t = etat.tour;
+  return el('div', { class: 'd-grille' },
+    el('div', { class: 'd-grille-info' },
+      el('h2', {}, fini ? 'Fin de la grille' : `Au tour de`),
+      !fini ? el('div', { class: 'd-actif', style: `--c:${couleurJoueur(etat, etat.joueur_du_tour)}` }, nomJoueur(etat, etat.joueur_du_tour)) : null,
+      !fini ? el('p', { class: 'd-legende' }, `Tour ${p.tour_p2 + (t && t.etape === 'revelee' ? 0 : 1)} / ${p.nb_tours_p2}`) : null,
+      el('div', { class: 'd-legende-themes' },
+        (etat.themes ?? []).length && p.afficher_themes
+          ? etat.joueurs.map(j => el('div', { style: `--c:${couleurJoueur(etat, j.id)}` },
+            el('b', {}, j.nom), ' ', (etat.themes ?? []).filter(x => x.joueur_id === j.id).map(x => x.theme).join(' · ')))
+          : etat.joueurs.map(j => el('div', { style: `--c:${couleurJoueur(etat, j.id)}` }, el('b', {}, j.nom))),
+        el('div', { style: 'opacity:.8;--c:#8a8fa8' }, el('b', {}, 'Neutre')))),
+    grille(etat));
 }
 
 function ecranQuestion(tour) {
   const revele = tour.etape === 'revelee';
-  const ouvertViewers = !revele && maintenant() < Date.parse(tour.fin_viewers);
-  const media = tour.media ? elementMedia(tour.type, tour.media, { controles: false, lecture: true }) : null;
-  if (media && (media.tagName === 'AUDIO' || media.tagName === 'VIDEO')) {
-    media.play?.().catch(() => { $('#activer-son').hidden = false; });
-    if (media.tagName === 'AUDIO') media.classList.add('cache');
-  }
-  const viewersVotent = etat.nb_viewers > 0;
-  return el('div', { class: `d-question ${media && media.tagName !== 'AUDIO' ? 'avec-media' : ''}` },
-    media && media.tagName !== 'AUDIO' ? el('div', { class: 'd-media' }, media) : media,
+  const ouvertViewers = tour.phase !== 0 && !revele && maintenant() < Date.parse(tour.fin_viewers);
+  const viewersVotent = tour.phase !== 0 && etat.nb_viewers > 0;
+  return el('div', { class: 'd-question' },
     el('div', { class: 'd-texte' },
       el('h1', {}, tour.question),
       propositions(tour, { bonne: revele ? tour.bonne_index : null, stats: revele && viewersVotent ? tour.stats_viewers : null }),
       revele && viewersVotent ? el('p', { class: 'd-legende' }, 'Pourcentages : réponses des viewers') : null,
       ouvertViewers && viewersVotent ? minuteur(tour.ouverte_le, tour.fin_viewers) : null,
-      !revele && tour.etape === 'fermee' ? el('p', { class: 'd-legende' }, 'Réponses fermées') : null));
+      !revele && !ouvertViewers && tour.etape === 'fermee' ? el('p', { class: 'd-legende' }, 'Réponses fermées') : null));
 }
 
 function afficher() {
   const tour = etat?.tour;
-  $('#d-meta').textContent = tour && etat.partie?.ecran !== 'classement' ? enteteTour(tour) : '';
+  const ecran = ecranCourant();
+  $('#d-meta').textContent = tour && ecran === 'question' ? enteteTour(tour, etat)
+    : ecran === 'grille' ? 'Phase 2 · La grille' : etat?.partie?.phase === 1 ? 'Phase 1' : '';
   afficherJoueurs();
 
-  // on ne reconstruit le centre que s'il change (évite de relancer médias et minuteur)
+  // on ne reconstruit le centre que s'il change (évite de relancer le minuteur)
   const ouvertViewers = tour && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
   const cle = !etat?.partie ? 'vide'
-    : etat.partie.ecran === 'classement' ? `classement-${etat.version}`
-      : !tour ? `accueil-${etat.partie.statut}`
-        : `${tour.id}-${tour.etape}-${ouvertViewers}`;
+    : ecran === 'question' ? `q-${tour.id}-${tour.etape}-${ouvertViewers}`
+      : ecran === 'accueil' ? 'accueil' : `${ecran}-${etat.version}`;
   if (cle === cleCentre) return;
-  const memeQuestion = cleCentre?.startsWith(`${tour?.id}-`) && tour && etat.partie.ecran !== 'classement';
   cleCentre = cle;
 
-  const centre = $('#d-centre');
-  if (memeQuestion && centre.querySelector('.d-question')) {
-    // même question : on ne remplace que le texte (le média continue)
-    const ancien = centre.querySelector('.d-texte');
-    const neuf = ecranQuestion(tour).querySelector('.d-texte');
-    ancien.replaceWith(neuf);
-  } else {
-    centre.replaceChildren(
-      !etat?.partie || !tour ? ecranAccueil()
-        : etat.partie.ecran === 'classement' ? ecranClassement()
-          : ecranQuestion(tour));
-  }
+  const vues = { accueil: ecranAccueil, classement: ecranClassement, viewers: ecranViewers, grille: ecranGrille };
+  $('#d-centre').replaceChildren(!etat?.partie ? ecranAccueil()
+    : ecran === 'question' ? ecranQuestion(tour) : (vues[ecran] ?? ecranAccueil)());
 
   clearTimeout(attenteFin);
-  if (ouvertViewers) attenteFin = setTimeout(afficher, Date.parse(tour.fin_viewers) - maintenant() + 50);
+  if (ecran === 'question' && ouvertViewers) attenteFin = setTimeout(afficher, Date.parse(tour.fin_viewers) - maintenant() + 50);
 }
-
-$('#activer-son').addEventListener('click', () => {
-  $('#activer-son').hidden = true;
-  document.querySelectorAll('audio, video').forEach(m => m.play().catch(() => {}));
-});
 
 if (configOk) {
   synchroniser({

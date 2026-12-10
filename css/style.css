@@ -225,3 +225,53 @@ audio.media { width: 100%; }
 .a-jouer.jouee { opacity: .45; }
 .a-jouer .q { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a-jouer .cat { font-size: .75rem; color: var(--texte-2); width: 92px; flex: none; }
+
+/* --- Réglages, fiches admin --- */
+.reglages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.reglages .case, .reglages .btn { grid-column: 1 / -1; }
+details > summary { cursor: pointer; }
+.fiche-admin { display: grid; gap: 6px; margin: 8px 0 12px; }
+.fiche-admin p { margin: 0; }
+.bonne-txt { color: var(--vert); }
+.source { font-size: .8rem; }
+.prochaine { display: grid; gap: 8px; background: var(--fond-3); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.btn-grand { padding: 12px 22px; font-size: 1.05rem; justify-self: start; }
+.alerte-txt { color: var(--orange); }
+.statut.ok.petit { font-size: 1rem; }
+.pastille-couleur { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--bord); flex: none; }
+.themes { display: grid; gap: 6px; }
+.theme-ligne { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(0, 170px); align-items: center; gap: 8px; color: var(--texte); }
+.theme-ligne select { padding: 4px 6px; }
+#p2-apercu h3 { margin-top: 0; color: var(--texte); }
+
+/* --- Grille 6x6 --- */
+.grille { display: grid; grid-template-columns: 22px repeat(6, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 640px; }
+.grille-entete { display: grid; place-items: center; color: var(--texte-2); font-size: .8rem; font-weight: 700; }
+.grille .case {
+  aspect-ratio: 1; min-width: 0; border-radius: 8px; border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 30%, var(--fond-2)); color: var(--texte);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: inherit; padding: 2px; overflow: hidden; text-align: center;
+}
+.grille button.case { cursor: pointer; }
+.grille button.case:hover { background: color-mix(in srgb, var(--c) 55%, var(--fond-2)); }
+.grille .case b { font-size: .85rem; }
+.grille .case-theme { font-size: .58rem; line-height: 1.1; color: var(--texte-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.grille .case-marque { font-size: .58rem; color: #fff; }
+.grille .case.jouee { background: var(--fond); border-style: dashed; opacity: .45; }
+.grille .case.en-cours { box-shadow: 0 0 0 3px #fff; animation: pulse 1.2s infinite alternate; }
+.grille .case.selection { box-shadow: 0 0 0 3px #fff; transform: scale(1.06); }
+@keyframes pulse { from { box-shadow: 0 0 0 2px #fff; } to { box-shadow: 0 0 0 5px rgba(255, 255, 255, .4); } }
+
+/* --- Joueur / viewer : rôles et classements --- */
+.role { text-align: center; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--fond-3); color: var(--texte-2); }
+.role.actif { background: color-mix(in srgb, var(--equipe) 25%, var(--fond-3)); color: var(--texte); font-weight: 700; }
+.attente-grille { padding-top: 20px; display: grid; justify-items: center; gap: 6px; }
+.attente-grille .grille { margin-top: 10px; }
+.classements { display: grid; gap: 12px; }
+.classements h3 { margin: 0 0 6px; }
+.liste-classement { margin: 0; padding-left: 24px; display: grid; gap: 4px; }
+.liste-classement li { padding: 4px 8px; border-radius: 6px; background: var(--fond-2); border-left: 4px solid var(--c, transparent); }
+.liste-classement li > * { margin-right: 6px; }
+.liste-classement li b { float: right; margin: 0; }
+.liste-classement li.moi { outline: 1px solid var(--equipe); }

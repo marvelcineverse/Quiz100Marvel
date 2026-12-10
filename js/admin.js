@@ -93,7 +93,8 @@ async function importer(lecture, source) {
         el('li', {}, `${res.inserees} nouvelles, ${res.mises_a_jour} mises à jour`),
         res.preservees ? el('li', {}, `${res.preservees} corrections de l'appli préservées`) : null,
         res.retirees ? el('li', {}, `${res.retirees} questions absentes du tableau (marquées « retirées »)`) : null,
-        r.exemples ? el('li', {}, `${r.exemples} lignes « Exemple » ignorées`) : null,
+        r.exemples ? el('li', {}, `${r.exemples} ligne(s) « Exemple » ignorée(s)`) : null,
+        r.nonValidees.length ? el('li', {}, `Non validées, ignorées : ${r.nonValidees.join(', ')}`) : null,
         r.doublons.length ? el('li', { class: 'erreur' }, `ID en double ignorés : ${r.doublons.join(', ')}`) : null,
         r.colonnesIgnorees.length ? el('li', { class: 'discret' }, `Colonnes non utilisées : ${r.colonnesIgnorees.join(', ')}`) : null,
       ),
@@ -145,52 +146,52 @@ function remplirFiltres() {
 function afficherBilan() {
   const a = actives();
   const chiffre = (n, libelle, cls = '') => el('div', { class: `chiffre ${cls}` }, el('b', {}, String(n)), el('span', {}, libelle));
+  const phase = (q, n) => String(q.phase_jeu ?? '').replace(/\D/g, '') === String(n);
+  const neutre = (q) => /neutre/i.test(q.manche_zone ?? '') || /^neutre$/i.test((q.theme ?? '').trim()) || !(q.theme ?? '').trim();
+  const p1 = a.filter(q => phase(q, 1) && q.jouable);
+  const p2 = a.filter(q => phase(q, 2) && q.jouable);
+  const neutres = p2.filter(neutre);
   $('#bilan-chiffres').replaceChildren(
     chiffre(a.length, 'questions'),
-    chiffre(a.filter(q => q.jouable).length, 'jouables', 'ok'),
+    chiffre(p1.length, 'Phase 1 jouables', p1.length >= 50 ? 'ok' : 'alerte'),
+    chiffre(p2.length, 'Phase 2 jouables', p2.length >= 36 ? 'ok' : 'alerte'),
     chiffre(a.filter(q => !q.jouable).length, 'à compléter', a.some(q => !q.jouable) ? 'alerte' : ''),
-    chiffre(a.filter(q => q.reserve).length, 'réserves'),
     chiffre(a.filter(q => q.modifie_admin).length, 'corrigées ici'),
   );
 
   const detail = $('#bilan-detail');
   detail.replaceChildren();
   if (!a.length) return;
-
-  // Par phase : manche x zone, nombre de questions jouables hors réserve
-  for (const phase of uniques(a.map(q => q.phase_jeu))) {
-    const qs = a.filter(q => q.phase_jeu === phase);
-    const zones = uniques(qs.map(q => q.manche_zone));
-    const manches = uniques(qs.map(q => q.manche_auto != null ? String(q.manche_auto) : null));
-    if (!zones.length || zones.length > 12) continue;
-    const cellule = (m, z) => {
-      const l = qs.filter(q => q.manche_zone === z && (m === null || String(q.manche_auto) === m) && !q.reserve);
-      const j = l.filter(q => q.jouable).length;
-      return el('td', { class: j < l.length ? 'alerte' : '' }, l.length ? `${j}/${l.length}` : '–');
-    };
-    detail.append(
-      el('h3', {}, phase),
-      el('div', { class: 'table-defile' }, el('table', { class: 'mini' },
-        el('thead', {}, el('tr', {}, el('th', {}, 'Manche'), zones.map(z => el('th', {}, z)))),
-        el('tbody', {}, (manches.length ? manches : [null]).map(m =>
-          el('tr', {}, el('th', {}, m ?? 'Toutes'), zones.map(z => cellule(m, z)))))),
-      ),
-    );
-  }
-
-  // Par thème : jouables hors réserve (8 minimum pour la Phase 2 à 4 joueurs)
-  const themes = uniques(a.map(q => q.theme));
-  if (themes.length) {
-    detail.append(
-      el('h3', {}, 'Thèmes (jouables hors réserve)'),
-      el('div', { class: 'pastilles' }, themes.map(t => {
-        const n = a.filter(q => q.theme === t && q.jouable && !q.reserve).length;
-        return el('span', { class: `pastille ${n < 8 ? 'alerte' : 'ok'}`, title: n < 8 ? 'Moins de 8 questions' : '' }, `${t} · ${n}`);
-      })),
-    );
-  }
-  detail.append(el('p', { class: 'discret' }, 'Une cellule « 2/3 » = 2 jouables sur 3. En orange : questions à compléter, ou thème de moins de 8 questions.'));
+  const themes = uniques(p2.filter(q => !neutre(q)).map(q => q.theme.trim()));
+  detail.append(
+    el('h3', {}, `Phase 2 : ${themes.length} thèmes (3 cases chacun) + neutres (12 cases)`),
+    el('div', { class: 'pastilles' },
+      themes.map(t => {
+        const n = p2.filter(q => !neutre(q) && q.theme.trim() === t).length;
+        return el('span', { class: `pastille ${n < 3 ? 'alerte' : 'ok'}`, title: n < 3 ? 'Il faut au moins 3 questions' : '' }, `${t} · ${n}`);
+      }),
+      el('span', { class: `pastille ${neutres.length < 12 ? 'alerte' : 'ok'}` }, `Neutres · ${neutres.length}`)),
+    el('p', { class: 'discret' }, `Grille : ${themes.length * 3 + Math.min(12, neutres.length)} / 36 cases. Les questions non tirées servent au remplacement et au départage. En orange : quantité insuffisante.`),
+  );
 }
+
+// Sauvegarde locale : toutes les questions en base, en CSV (Excel)
+function exporterCsv() {
+  const cols = [['ID', 'id'], ['Phase du jeu', 'phase_jeu'], ['Manche / Zone', 'manche_zone'], ['Thème', 'theme'],
+    ['Programme (tag)', 'programme'], ['Type de question', 'type'], ['Difficulté', 'difficulte'], ['Question', 'question'],
+    ['Bonne réponse', 'bonne_reponse'], ['Mauvaise proposition 1', 'mauvaise_1'], ['Mauvaise proposition 2', 'mauvaise_2'],
+    ['Mauvaise proposition 3', 'mauvaise_3'], ['Média (fichier ou lien)', 'media'], ['Source / justification', 'source'],
+    ['Statut', 'statut'], ['Réserve ?', 'reserve'], ['Notes', 'notes']];
+  const echap = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lignes = [cols.map(c => echap(c[0])).join(',')]
+    .concat(actives().map(q => cols.map(([, k]) => echap(k === 'reserve' ? (q.reserve ? 'oui' : '') : q[k])).join(',')));
+  const blob = new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `quiz_questions_sauvegarde_${new Date().toISOString().slice(0, 10)}.csv` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+$('#btn-exporter').addEventListener('click', exporterCsv);
 
 // ---------------------------------------------------------------- liste
 ['#f-texte', '#f-phase', '#f-theme', '#f-etat'].forEach(s => $(s).addEventListener('input', afficherListe));
@@ -238,10 +239,10 @@ function afficherListe() {
   },
     el('td', { class: 'mono' }, q.id),
     el('td', {}, q.phase_jeu ?? ''),
-    el('td', {}, q.manche_auto ?? ''),
     el('td', {}, q.manche_zone ?? ''),
     el('td', {}, q.theme ?? ''),
-    el('td', {}, q.type ?? ''),
+    el('td', {}, q.programme ?? ''),
+    el('td', {}, q.difficulte ?? ''),
     el('td', { class: 'texte-long' }, q.question ?? '—'),
     el('td', { class: 'bonne' }, q.bonne_reponse ?? '—'),
     el('td', { class: 'etats' }, etatDe(q)),

@@ -1,75 +1,80 @@
 # Quiz du Multivers
 
-Application de quiz Marvel (Saga du Multivers) pour le « 100% Marvel » de La Chaîne du Geek.
+Application de quiz Marvel pour le « 100% Marvel » de La Chaîne du Geek (live du 13/12/2026).
 Pages web statiques + Supabase (base, temps réel). Aucune étape de compilation.
 
 ## Écrans
 
-| Page | Pour qui | État |
-|---|---|---|
-| `admin.html` | Lucas : import, correction, création de partie, pilotage des questions | ✔ |
-| `joueur.html` | Joueurs : code de partie + nom, QCM sans limite de temps | ✔ |
-| `viewer.html` | Viewers : pseudo, équipe attribuée automatiquement, minuteur 15 s | ✔ |
-| `diffusion.html` | Capture plein écran (1920×1080) dans le logiciel de live | ✔ |
+| Page | Pour qui |
+|---|---|
+| `admin.html` | Lucas : import, contrôle des questions, pilotage des deux phases, thèmes, grille, scores |
+| `joueur.html` | Les 4 joueurs : code de partie + nom, QCM sans limite de temps |
+| `viewer.html` | Viewers : pseudo, 10 s par question, score, classements (équipes en Phase 2) |
+| `diffusion.html` | Capture plein écran (1920×1080) : accueil, question, grille, classement, viewers |
+
+Joueurs, viewers et diffusion ne voient que la question et les 4 propositions (mélangées).
+Le programme (tag) n'est jamais affiché ; la bonne réponse n'arrive qu'à la révélation.
+L'admin voit en plus programme, difficulté, thème, source et bonne réponse.
 
 ## Installation
 
-1. **Supabase** : ouvrir *SQL Editor*, coller `supabase/01_socle.sql`, puis `supabase/02_partie.sql`.
-   Avant de lancer le premier script, remplacer `A_CHANGER` par le code admin choisi. Puis *Run*.
-   Les scripts peuvent être relancés sans risque. Tous les objets sont préfixés `quiz_` :
-   il peut cohabiter avec d'autres tables dans un projet existant.
-2. **Connexion** : dans `js/config.js`, renseigner l'URL du projet et la clé `anon public`
-   (*Project Settings > API*). Ne jamais y mettre la clé `service_role`.
-3. **Hébergement** : Vercel (preset *Other*, aucune commande de build, dossier racine).
-   Chaque envoi sur `main` republie le site.
+1. **Supabase** : *SQL Editor* → `supabase/01_socle.sql` puis `supabase/02_partie.sql` → *Run*.
+   Relancer `02_partie.sql` **efface les parties** (pas les questions).
+   Code admin : `update quiz_config set valeur = 'MonCode' where cle = 'code_admin';`
+   Tous les objets sont préfixés `quiz_`.
+2. **Connexion** : `js/config.js` contient l'URL du projet et la clé publique (jamais la clé secrète).
+3. **Hébergement** : Vercel (preset *Other*, sans build). Chaque envoi sur `main` republie le site.
 
 En local : `python3 -m http.server` à la racine, puis http://localhost:8000/admin.html.
 
 ## Import des questions
 
-Depuis l'admin, onglet *Questions* :
-- **Google Sheets** : coller le lien. Le tableau doit être partagé en lecture à « Tous les utilisateurs disposant du lien ». L'onglet lu par défaut s'appelle `Questions`.
-- **Fichier** : xlsx, ods ou csv (UTF-8).
+Onglet *Questions* : fichier **xlsx** (Google Sheets → Fichier → Télécharger → .xlsx, méthode la plus sûre),
+ods, csv, ou lien Google Sheets (partagé « Tous les utilisateurs disposant du lien », onglet `Questions`).
 
-Colonnes reconnues (accents et casse indifférents) : ID, Phase du jeu, Manche / Zone, Thème,
-Programme (tag), Type, Difficulté, Question, Bonne réponse, Mauvaise proposition 1 à 3, Média,
-Source, Statut, Réserve ?, Notes, Manche (auto).
+- seules les lignes au statut **Validée** sont chargées (les autres sont listées dans le rapport) ;
+- *Manche / Zone* : ignorée en Phase 1 ; en Phase 2 `P2-Neutre` ou `P2-Thème` (+ colonne *Thème*) ;
+- pas de média : tout est en texte, la bonne réponse est lue comme du texte (« 5 » reste « 5 ») ;
+- import par ID : relancer l'import met à jour ; une correction faite dans l'appli n'est pas écrasée
+  (sauf case cochée) ; une question absente du tableau est marquée « retirée » ;
+- **Exporter (CSV)** sauvegarde localement toutes les questions chargées.
 
-Règles d'import :
-- les lignes au statut `Exemple` et les lignes vides sont ignorées ;
-- l'import se fait par ID : relancer l'import met à jour les questions existantes ;
-- une question corrigée dans l'appli n'est pas écrasée par l'import suivant (sauf case cochée) ;
-- une question absente du tableau n'est pas supprimée : elle est marquée « retirée » et ne sera pas jouée.
+Le bilan vérifie : questions de Phase 1, au moins 3 questions par thème, au moins 12 neutres.
+`exemples/questions_demo.csv` : questions de démonstration (fictives) pour répéter.
 
-Une question est **jouable** si elle a une question, une bonne réponse, 3 mauvaises propositions
-toutes différentes, et une URL de média quand son type est Image, Audio ou Vidéo.
-Les liens de partage Google Drive sont convertis automatiquement pour l'affichage.
+## Déroulé
 
-`exemples/questions_demo.csv` contient un jeu de questions de démonstration.
+**Avant le live** : *Nouvelle partie* → code de 4 caractères. Les joueurs le saisissent sur `joueur.html`.
+Ordre de la Phase 1 : aléatoire (*Mélanger*) ou ajusté avec ▲▼.
 
-## Déroulé d'une partie (Phase 1)
+**Phase 1** (50 questions) : *Démarrer la Phase 1*. Pour chaque question, l'admin lit la prochaine
+(visible par lui seul) puis *Lancer* : question et propositions apparaissent partout, le chrono démarre.
+Joueurs sans limite, viewers 10 s. Révélation automatique quand tous les joueurs ont répondu et que les
+10 s sont écoulées (case à décocher dans *Réglages*), ou *Clôturer et révéler*.
+1 point par bonne réponse. Classement : points, puis temps cumulé des bonnes réponses.
 
-1. Admin, onglet *Partie* : **Nouvelle partie** → un code de 4 lettres s'affiche.
-2. Les joueurs ouvrent `joueur.html`, saisissent le code et leur nom (5 maximum).
-   Les viewers ouvrent `viewer.html` et choisissent un pseudo.
-3. **Lancer la partie** : la liste des joueurs est figée, les viewers sont répartis
-   en équipes (une par joueur). Les nouveaux viewers rejoignent l'équipe la moins fournie.
-4. Pour chaque question : **Ouvrir** dans la liste → les joueurs répondent sans limite de temps
-   (fermeture automatique quand tous ont répondu), les viewers ont 15 s →
-   **Révéler** : points calculés automatiquement.
-   - Éclair et départage : seul le premier joueur qui répond juste marque (heure du serveur).
-   - Autres questions : tous les joueurs qui ont juste marquent.
-   - Points : Éclair 1, Identification 2, Pointue 3, Variante 3 (d'après la colonne *Manche / Zone*).
-   - Les viewers marquent les points de la question s'ils ont juste.
-5. **Annuler la question** retire les points qu'elle a donnés.
-6. **Écran : classement** affiche le classement sur l'écran de diffusion.
+**Préparation de la Phase 2** :
+1. Ordre de passage = classement Phase 1 (▲▼ pour corriger, *Question de départage* en cas d'égalité :
+   question tirée parmi les questions non utilisées, le premier qui répond juste gagne).
+2. *Tirer la grille* : 3 questions sur 4 par thème + 12 neutres sur 14, placées au hasard (36 cases).
+3. Thèmes choisis à l'oral (ordre 1-2-3-4-1-2-3-4) : les attribuer dans les menus (2 par joueur).
+4. *Démarrer la Phase 2* : ordre et thèmes figés, viewers répartis au hasard en 4 équipes.
 
-Rechargement de page : joueurs et viewers retrouvent leur place et leur équipe (jeton mémorisé dans le navigateur).
+**Phase 2** (28 tours, 7 par joueur) : le joueur annonce une case, l'admin la clique, voit la question,
+puis *Lancer*. Case neutre ou de son thème : +2 si juste. Case d'un adversaire = **vol** : voleur et
+propriétaire répondent à l'aveugle ; voleur juste +2 (le propriétaire rien), sinon propriétaire juste +1.
+*Remplacer la question* pioche une question non utilisée du même thème.
+
+**Viewers** : 1 pt par bonne réponse en Phase 1, 2 en Phase 2 (réponses après 10 s refusées).
+Équipe : +2 si plus de la moitié de ses membres répond juste. Aucun effet sur les joueurs.
+
+Tous les points sont modifiables dans *Réglages*. *Annuler la question* retire ce qu'elle a donné.
+Rechargement de page : joueurs et viewers retrouvent leur place (jeton mémorisé dans le navigateur).
 
 ## Temps réel
 
 La base diffuse elle-même chaque changement d'état (`realtime.send`) sur deux canaux publics :
-`quiz-plateau` (admin, joueurs, diffusion) et `quiz-public` (viewers, ~3 messages par question).
+`quiz-plateau` (admin, joueurs, diffusion) et `quiz-public` (viewers, quelques messages par question).
 Si le temps réel est coupé, les écrans se resynchronisent automatiquement par interrogation
 (voyant orange dans le bandeau).
 

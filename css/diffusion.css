@@ -64,3 +64,36 @@ audio.cache { display: none; }
 .d-equipe { font-size: 26px; color: var(--texte-2); }
 
 .activer-son { position: fixed; bottom: 16px; right: 16px; z-index: 10; }
+
+/* Joueurs non sollicités / actifs */
+.d-joueur.eteint { opacity: .35; }
+.d-joueur.actif { box-shadow: 0 0 0 4px var(--c); }
+
+/* Grille */
+.d-grille { display: grid; grid-template-columns: 560px 1fr; gap: 60px; align-items: center; width: 100%; }
+.d-grille-info h2 { font-family: var(--police-titre); font-size: 60px; text-transform: uppercase; margin: 0; color: var(--texte-2); }
+.d-actif { font-size: 96px; font-weight: 800; color: var(--c); line-height: 1.05; }
+.d-legende-themes { display: grid; gap: 14px; margin-top: 40px; font-size: 26px; }
+.d-legende-themes > div { border-left: 10px solid var(--c); padding-left: 14px; color: var(--texte-2); }
+.d-legende-themes b { color: var(--texte); }
+.page-diffusion .grille { max-width: 760px; gap: 10px; grid-template-columns: 40px repeat(6, minmax(0, 1fr)); justify-self: center; }
+.page-diffusion .grille-entete { font-size: 28px; }
+.page-diffusion .grille .case { border-width: 4px; border-radius: 14px; }
+.page-diffusion .grille .case b { font-size: 30px; }
+.page-diffusion .grille .case-theme { font-size: 15px; }
+.page-diffusion .grille .case-marque { font-size: 16px; }
+
+/* Viewers */
+.d-viewers-ecran { display: flex; gap: 80px; width: 100%; justify-content: center; align-items: flex-start; }
+.d-viewers-ecran section { flex: 0 1 760px; }
+.d-viewers-ecran h2 { font-family: var(--police-titre); font-size: 72px; text-transform: uppercase; margin: 0 0 24px; }
+.d-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.d-top li { display: flex; align-items: center; gap: 20px; font-size: 36px; background: var(--fond-2); border-radius: 14px; padding: 8px 20px; }
+.d-top .d-nom { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-top .pastille-couleur { width: 24px; height: 24px; }
+.d-rang-petit { font-family: var(--police-titre); font-size: 44px; color: var(--texte-2); min-width: 50px; text-align: center; }
+.d-equipes { display: grid; gap: 18px; }
+.d-equipe-carte { display: flex; align-items: center; gap: 20px; font-size: 44px; background: var(--fond-2); border-radius: 18px; padding: 18px 26px; border-left: 14px solid var(--c); }
+.d-equipe-carte .d-nom { flex: 1; font-weight: 800; }
+.d-membres { font-size: 26px; color: var(--texte-2); }
+.d-equipe-carte b { color: var(--c); }

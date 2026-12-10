@@ -1,17 +1,60 @@
-ID,Phase du jeu,Manche / Zone,Thème,Programme (tag),Type,Difficulté,Question,Bonne réponse,Mauvaise proposition 1,Mauvaise proposition 2,Mauvaise proposition 3,Média,Source,Statut,Réserve ?,Notes,Manche (auto)
-EX-0,Phase 1,Éclair,,WandaVision,Texte,Facile,Ligne d'exemple (doit être ignorée),A,B,C,D,,,Exemple,,,1
-D-01,Phase 1,Éclair,,WandaVision,Texte,Facile,Dans quelle ville se déroule la série WandaVision ?,Westview,Riverdale,Hawkins,Sokovie,,,Validée,,,1
-D-02,Phase 1,Éclair,,Shang-Chi,Texte,Facile,Quel acteur incarne Shang-Chi ?,Simu Liu,Ke Huy Quan,Daniel Dae Kim,Steven Yeun,,,Validée,,,1
-D-03,Phase 1,Éclair,,Loki,Texte,Facile,Quelle organisation surveille la chronologie dans la série Loki ?,La TVA,Le S.W.O.R.D.,Le S.H.I.E.L.D.,L'A.I.M.,,,Validée,,,1
-D-04,Phase 1,Identification,,Doctor Strange in the Multiverse of Madness,Image,Moyenne,Quel personnage apparaît sur cette image ?,America Chavez,Kate Bishop,Kamala Khan,Riri Williams,,,À faire,,Image à trouver,1
-D-05,Phase 1,Pointue,,Shang-Chi,Texte,Difficile,Quel est le vrai nom du chef des Dix Anneaux dans Shang-Chi ?,Xu Wenwu,Trevor Slattery,Razor Fist,Death Dealer,,,Validée,,,1
-D-06,Phase 1,Variante,,WandaVision,Texte,Moyenne,Quel personnage est au centre de WandaVision et de Doctor Strange in the Multiverse of Madness ?,Wanda Maximoff,Monica Rambeau,America Chavez,Agatha Harkness,,,Validée,,,1
-D-07,Phase 1,Éclair,,Ant-Man et la Guêpe : Quantumania,Texte,Facile,Quel méchant affronte Scott Lang dans Ant-Man et la Guêpe : Quantumania ?,Kang le Conquérant,Thanos,Ultron,Ego,,,Validée,,,2
-D-08,Phase 1,Éclair,,She-Hulk,Texte,Facile,Quel est le métier de Jennifer Walters dans She-Hulk ?,Avocate,Journaliste,Médecin,Policière,,,Validée,,,2
-D-09,Phase 1,Pointue,,Les Gardiens de la Galaxie Vol. 3,Texte,Difficile,"Dans Les Gardiens de la Galaxie Vol. 3, comment s'appelle la loutre amie de Rocket ?",Lylla,Teefs,Floor,Ruby,,,Validée,,,2
-D-10,Phase 1,Éclair,,Les 4 Fantastiques : Premiers Pas,Texte,Facile,Quel film ouvre la Phase 6 du MCU ?,Les 4 Fantastiques : Premiers Pas,Thunderbolts*,Captain America : Brave New World,Avengers : Doomsday,,,Validée,,,3
-D-11,Phase 1,Pointue,,Les 4 Fantastiques : Premiers Pas,Texte,Difficile,"Dans Les 4 Fantastiques : Premiers Pas, sur quelle Terre vivent les héros ?",Terre-828,Terre-616,Terre-838,Terre-199999,,,Validée,,,3
-D-12,Départage,Départage,,Avengers : Endgame,Texte,Facile,En quelle année Avengers : Endgame est-il sorti au cinéma ?,2019,2018,2020,2017,,,Validée,oui,,
-D-13,Phase 2,Grille,Loki,Loki,Texte,Moyenne,Comment s'appelle la variante de Loki que suit Loki dans la saison 1 ?,Sylvie,Hela,Sif,Ravonna,,,Validée,,,1
-D-14,Phase 2,Grille,Loki,Loki,Texte,Moyenne,Qui attend Loki et Sylvie au bout du temps dans la saison 1 ?,Celui qui demeure,Mobius,Miss Minutes,Ravonna Renslayer,,,Validée,,,1
-D-15,Phase 2,Grille,Loki,Loki,Texte,Moyenne,Quel est le nom de l'horloge animée mascotte de la TVA ?,Miss Minutes,Miss Seconde,Tic-Tac,Madame Heure,,,Validée,,,1
+ID,Phase du jeu,Manche / Zone,Thème,Programme (tag),Type de question,Difficulté,Question,Bonne réponse,Mauvaise proposition 1,Mauvaise proposition 2,Mauvaise proposition 3,Média (fichier ou lien),Source / justification,Statut,Réserve ?,Notes,Manche (auto)
+EX-0,Phase 1,,,Exemple,Texte,Facile,Ligne d'exemple (doit être ignorée),A,B,C,D,,,Exemple,,,
+EX-0,Phase 1,,,WandaVision,Texte,Facile,Ligne d'exemple (doit être ignorée),A,B,C,D,,Démo,Exemple,,,
+D-01,Phase 1,,,WandaVision,Texte,Facile,Dans quelle ville se déroule la série WandaVision ?,Westview,Riverdale,Hawkins,Sokovie,,Démo,Validée,,,
+D-02,Phase 1,,,Shang-Chi,Texte,Facile,Quel acteur incarne Shang-Chi ?,Simu Liu,Ke Huy Quan,Daniel Dae Kim,Steven Yeun,,Démo,Validée,,,
+D-03,Phase 1,,,Loki,Texte,Facile,Quelle organisation surveille la chronologie dans la série Loki ?,La TVA,Le S.W.O.R.D.,Le S.H.I.E.L.D.,L'A.I.M.,,Démo,Validée,,,
+D-04,Phase 1,,,Doctor Strange in the Multiverse of Madness,Texte,Moyenne,Quel personnage apparaît sur cette image ?,America Chavez,Kate Bishop,Kamala Khan,Riri Williams,,Démo,À faire,,Image à trouver,
+D-05,Phase 1,,,Shang-Chi,Texte,Difficile,Quel est le vrai nom du chef des Dix Anneaux dans Shang-Chi ?,Xu Wenwu,Trevor Slattery,Razor Fist,Death Dealer,,Démo,Validée,,,
+D-06,Phase 1,,,WandaVision,Texte,Moyenne,Quel personnage est au centre de WandaVision et de Doctor Strange in the Multiverse of Madness ?,Wanda Maximoff,Monica Rambeau,America Chavez,Agatha Harkness,,Démo,Validée,,,
+D-07,Phase 1,,,Ant-Man et la Guêpe : Quantumania,Texte,Facile,Quel méchant affronte Scott Lang dans Ant-Man et la Guêpe : Quantumania ?,Kang le Conquérant,Thanos,Ultron,Ego,,Démo,Validée,,,
+D-08,Phase 1,,,She-Hulk,Texte,Facile,Quel est le métier de Jennifer Walters dans She-Hulk ?,Avocate,Journaliste,Médecin,Policière,,Démo,Validée,,,
+D-09,Phase 1,,,Les Gardiens de la Galaxie Vol. 3,Texte,Difficile,"Dans Les Gardiens de la Galaxie Vol. 3, comment s'appelle la loutre amie de Rocket ?",Lylla,Teefs,Floor,,Démo,,Validée,,,2
+D-10,Phase 1,,,Les 4 Fantastiques : Premiers Pas,Texte,Facile,Quel film ouvre la Phase 6 du MCU ?,Les 4 Fantastiques : Premiers Pas,Thunderbolts*,Captain America : Brave New World,Avengers : Doomsday,,Démo,Validée,,,
+D-11,Phase 1,,,Les 4 Fantastiques : Premiers Pas,Texte,Difficile,"Dans Les 4 Fantastiques : Premiers Pas, sur quelle Terre vivent les héros ?",Terre-828,Terre-616,Terre-838,,Démo,,Validée,,,3
+T-01,Phase 2,P2-Thème,Thème Alpha,Démo,Texte,Moyenne,"[Démo] Thème Alpha, question 1 : quelle est la bonne réponse ?",Bonne Alpha 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-02,Phase 2,P2-Thème,Thème Alpha,Démo,Texte,Moyenne,"[Démo] Thème Alpha, question 2 : quelle est la bonne réponse ?",Bonne Alpha 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-03,Phase 2,P2-Thème,Thème Alpha,Démo,Texte,Moyenne,"[Démo] Thème Alpha, question 3 : quelle est la bonne réponse ?",Bonne Alpha 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-04,Phase 2,P2-Thème,Thème Alpha,Démo,Texte,Moyenne,"[Démo] Thème Alpha, question 4 : quelle est la bonne réponse ?",Bonne Alpha 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-05,Phase 2,P2-Thème,Thème Bêta,Démo,Texte,Moyenne,"[Démo] Thème Bêta, question 1 : quelle est la bonne réponse ?",Bonne Bêta 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-06,Phase 2,P2-Thème,Thème Bêta,Démo,Texte,Moyenne,"[Démo] Thème Bêta, question 2 : quelle est la bonne réponse ?",Bonne Bêta 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-07,Phase 2,P2-Thème,Thème Bêta,Démo,Texte,Moyenne,"[Démo] Thème Bêta, question 3 : quelle est la bonne réponse ?",Bonne Bêta 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-08,Phase 2,P2-Thème,Thème Bêta,Démo,Texte,Moyenne,"[Démo] Thème Bêta, question 4 : quelle est la bonne réponse ?",Bonne Bêta 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-09,Phase 2,P2-Thème,Thème Gamma,Démo,Texte,Moyenne,"[Démo] Thème Gamma, question 1 : quelle est la bonne réponse ?",Bonne Gamma 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-10,Phase 2,P2-Thème,Thème Gamma,Démo,Texte,Moyenne,"[Démo] Thème Gamma, question 2 : quelle est la bonne réponse ?",Bonne Gamma 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-11,Phase 2,P2-Thème,Thème Gamma,Démo,Texte,Moyenne,"[Démo] Thème Gamma, question 3 : quelle est la bonne réponse ?",Bonne Gamma 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-12,Phase 2,P2-Thème,Thème Gamma,Démo,Texte,Moyenne,"[Démo] Thème Gamma, question 4 : quelle est la bonne réponse ?",Bonne Gamma 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-13,Phase 2,P2-Thème,Thème Delta,Démo,Texte,Moyenne,"[Démo] Thème Delta, question 1 : quelle est la bonne réponse ?",Bonne Delta 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-14,Phase 2,P2-Thème,Thème Delta,Démo,Texte,Moyenne,"[Démo] Thème Delta, question 2 : quelle est la bonne réponse ?",Bonne Delta 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-15,Phase 2,P2-Thème,Thème Delta,Démo,Texte,Moyenne,"[Démo] Thème Delta, question 3 : quelle est la bonne réponse ?",Bonne Delta 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-16,Phase 2,P2-Thème,Thème Delta,Démo,Texte,Moyenne,"[Démo] Thème Delta, question 4 : quelle est la bonne réponse ?",Bonne Delta 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-17,Phase 2,P2-Thème,Thème Epsilon,Démo,Texte,Moyenne,"[Démo] Thème Epsilon, question 1 : quelle est la bonne réponse ?",Bonne Epsilon 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-18,Phase 2,P2-Thème,Thème Epsilon,Démo,Texte,Moyenne,"[Démo] Thème Epsilon, question 2 : quelle est la bonne réponse ?",Bonne Epsilon 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-19,Phase 2,P2-Thème,Thème Epsilon,Démo,Texte,Moyenne,"[Démo] Thème Epsilon, question 3 : quelle est la bonne réponse ?",Bonne Epsilon 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-20,Phase 2,P2-Thème,Thème Epsilon,Démo,Texte,Moyenne,"[Démo] Thème Epsilon, question 4 : quelle est la bonne réponse ?",Bonne Epsilon 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-21,Phase 2,P2-Thème,Thème Zêta,Démo,Texte,Moyenne,"[Démo] Thème Zêta, question 1 : quelle est la bonne réponse ?",Bonne Zêta 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-22,Phase 2,P2-Thème,Thème Zêta,Démo,Texte,Moyenne,"[Démo] Thème Zêta, question 2 : quelle est la bonne réponse ?",Bonne Zêta 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-23,Phase 2,P2-Thème,Thème Zêta,Démo,Texte,Moyenne,"[Démo] Thème Zêta, question 3 : quelle est la bonne réponse ?",Bonne Zêta 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-24,Phase 2,P2-Thème,Thème Zêta,Démo,Texte,Moyenne,"[Démo] Thème Zêta, question 4 : quelle est la bonne réponse ?",Bonne Zêta 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-25,Phase 2,P2-Thème,Thème Êta,Démo,Texte,Moyenne,"[Démo] Thème Êta, question 1 : quelle est la bonne réponse ?",Bonne Êta 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-26,Phase 2,P2-Thème,Thème Êta,Démo,Texte,Moyenne,"[Démo] Thème Êta, question 2 : quelle est la bonne réponse ?",Bonne Êta 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-27,Phase 2,P2-Thème,Thème Êta,Démo,Texte,Moyenne,"[Démo] Thème Êta, question 3 : quelle est la bonne réponse ?",Bonne Êta 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-28,Phase 2,P2-Thème,Thème Êta,Démo,Texte,Moyenne,"[Démo] Thème Êta, question 4 : quelle est la bonne réponse ?",Bonne Êta 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-29,Phase 2,P2-Thème,Thème Thêta,Démo,Texte,Moyenne,"[Démo] Thème Thêta, question 1 : quelle est la bonne réponse ?",Bonne Thêta 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-30,Phase 2,P2-Thème,Thème Thêta,Démo,Texte,Moyenne,"[Démo] Thème Thêta, question 2 : quelle est la bonne réponse ?",Bonne Thêta 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-31,Phase 2,P2-Thème,Thème Thêta,Démo,Texte,Moyenne,"[Démo] Thème Thêta, question 3 : quelle est la bonne réponse ?",Bonne Thêta 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+T-32,Phase 2,P2-Thème,Thème Thêta,Démo,Texte,Moyenne,"[Démo] Thème Thêta, question 4 : quelle est la bonne réponse ?",Bonne Thêta 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-01,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 1 : quelle est la bonne réponse ?,Bonne neutre 1,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-02,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 2 : quelle est la bonne réponse ?,Bonne neutre 2,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-03,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 3 : quelle est la bonne réponse ?,Bonne neutre 3,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-04,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 4 : quelle est la bonne réponse ?,Bonne neutre 4,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-05,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 5 : quelle est la bonne réponse ?,Bonne neutre 5,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-06,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 6 : quelle est la bonne réponse ?,Bonne neutre 6,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-07,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 7 : quelle est la bonne réponse ?,Bonne neutre 7,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-08,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 8 : quelle est la bonne réponse ?,Bonne neutre 8,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-09,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 9 : quelle est la bonne réponse ?,Bonne neutre 9,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-10,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 10 : quelle est la bonne réponse ?,Bonne neutre 10,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-11,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 11 : quelle est la bonne réponse ?,Bonne neutre 11,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-12,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 12 : quelle est la bonne réponse ?,Bonne neutre 12,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-13,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 13 : quelle est la bonne réponse ?,Bonne neutre 13,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,
+N-14,Phase 2,P2-Neutre,Neutre,Démo,Texte,Facile,[Démo] Question neutre 14 : quelle est la bonne réponse ?,Bonne neutre 14,Mauvaise 1,Mauvaise 2,Mauvaise 3,,Démo,Validée,,,

@@ -54,6 +54,7 @@
               <input type="file" id="fichier" accept=".xlsx,.xls,.csv,.ods" hidden>
             </label>
           </div>
+          <p class="discret">Seules les questions au statut « Validée » sont chargées.</p>
           <label class="case"><input type="checkbox" id="ecraser-corrections">
             Écraser aussi les questions corrigées dans l'appli</label>
           <div id="rapport-import" class="rapport" hidden></div>
@@ -63,6 +64,7 @@
           <h2>Bilan</h2>
           <div id="bilan-chiffres" class="chiffres"></div>
           <div id="bilan-detail"></div>
+          <button id="btn-exporter" class="btn btn-discret btn-petit" type="button">Télécharger une sauvegarde (CSV)</button>
         </div>
       </div>
 
@@ -87,7 +89,7 @@
         <div class="table-defile">
           <table id="table-questions">
             <thead><tr>
-              <th>ID</th><th>Phase</th><th>Manche</th><th>Zone</th><th>Thème</th><th>Type</th>
+              <th>ID</th><th>Phase</th><th>Zone</th><th>Thème</th><th>Programme</th><th>Difficulté</th>
               <th>Question</th><th>Bonne réponse</th><th>État</th>
             </tr></thead>
             <tbody></tbody>
@@ -106,53 +108,122 @@
             <div id="p-infos"></div>
             <div class="boutons" style="margin-top:12px">
               <button id="btn-nouvelle" class="btn btn-secondaire">Nouvelle partie</button>
-              <button id="btn-lancer" class="btn btn-principal">Lancer la partie</button>
+              <button id="btn-demarrer-p1" class="btn btn-principal">Démarrer la Phase 1</button>
             </div>
           </div>
           <div class="carte">
             <h2>Joueurs</h2>
-            <ul id="p-joueurs" class="liste-joueurs"></ul>
-            <p class="discret">Les joueurs rejoignent sur <b>joueur.html</b> avec le code. Le nombre à côté du nom = viewers de son équipe.</p>
+            <ol id="p-joueurs" class="liste-joueurs"></ol>
+            <p id="p-joueurs-aide" class="discret"></p>
           </div>
           <div class="carte">
-            <h2>Réglages</h2>
-            <form id="form-duree" class="ligne-form">
-              <label style="flex:1">Minuteur viewers (s)
-                <input id="duree-viewers" type="number" min="5" max="120">
-              </label>
-              <button class="btn btn-secondaire" style="align-self:end">OK</button>
-            </form>
-            <div class="boutons">
-              <a class="btn btn-discret" href="diffusion.html" target="_blank" rel="noopener">Ouvrir l'écran de diffusion</a>
+            <h2>Écran de diffusion</h2>
+            <div class="boutons" id="p-ecrans">
+              <button data-ecran="accueil" class="btn btn-discret btn-petit">Accueil</button>
+              <button data-ecran="question" class="btn btn-discret btn-petit">Question</button>
+              <button data-ecran="grille" class="btn btn-discret btn-petit">Grille</button>
+              <button data-ecran="classement" class="btn btn-discret btn-petit">Classement</button>
+              <button data-ecran="viewers" class="btn btn-discret btn-petit">Viewers</button>
             </div>
+            <p><a class="discret" href="diffusion.html" target="_blank" rel="noopener">Ouvrir l'écran de diffusion ↗</a></p>
           </div>
+          <details class="carte">
+            <summary><h2 style="display:inline">Réglages</h2></summary>
+            <form id="form-reglages" class="reglages">
+              <label>Minuteur viewers (s) <input name="duree_viewers" type="number" min="3" max="120"></label>
+              <label>Tours de Phase 2 <input name="nb_tours_p2" type="number" min="1" max="36"></label>
+              <label>Pts Phase 1 <input name="pts_p1" type="number" min="0"></label>
+              <label>Pts Phase 2 <input name="pts_p2" type="number" min="0"></label>
+              <label>Pts vol réussi <input name="pts_vol" type="number" min="0"></label>
+              <label>Pts droit de réponse <input name="pts_droit" type="number" min="0"></label>
+              <label>Pts viewer Phase 1 <input name="pts_viewer_p1" type="number" min="0"></label>
+              <label>Pts viewer Phase 2 <input name="pts_viewer_p2" type="number" min="0"></label>
+              <label>Pts équipe <input name="pts_equipe" type="number" min="0"></label>
+              <label class="case"><input name="afficher_themes" type="checkbox"> Noms des thèmes sur la grille diffusée</label>
+              <label class="case"><input id="auto-reveler" type="checkbox" checked> Révélation automatique</label>
+              <button class="btn btn-secondaire">Enregistrer</button>
+            </form>
+            <p class="discret">Révélation automatique : dès que tous les joueurs sollicités ont répondu et que le minuteur des viewers est écoulé.</p>
+          </details>
         </div>
+
         <div>
+          <!-- Question en cours -->
           <div class="carte tour-actuel">
             <div class="entete-liste">
               <h2 id="t-titre">Question en cours</h2>
-              <div class="boutons">
-                <button id="btn-ecran-question" class="btn btn-discret btn-petit">Écran : question</button>
-                <button id="btn-ecran-classement" class="btn btn-discret btn-petit">Écran : classement</button>
-              </div>
             </div>
             <div id="t-corps"></div>
             <div class="boutons" style="margin-top:14px">
-              <button id="btn-fermer" class="btn btn-secondaire">Fermer les réponses</button>
-              <button id="btn-reveler" class="btn btn-principal">Révéler</button>
+              <button id="btn-cloturer" class="btn btn-principal">Clôturer et révéler</button>
               <button id="btn-annuler" class="btn btn-discret">Annuler la question</button>
             </div>
           </div>
-          <div class="carte">
+
+          <!-- Phase 1 -->
+          <div class="carte" id="bloc-p1">
             <div class="entete-liste">
-              <h2>Questions à jouer</h2>
-              <select id="f-jouer"></select>
+              <h2>Phase 1 <span id="p1-compteur" class="discret"></span></h2>
+              <div class="boutons">
+                <button id="btn-melanger" class="btn btn-discret btn-petit">Mélanger l'ordre</button>
+              </div>
             </div>
-            <div id="liste-a-jouer" class="liste-a-jouer"></div>
+            <div id="p1-prochaine"></div>
+            <details>
+              <summary class="discret">Ordre de passage (▲▼ pour ajuster)</summary>
+              <div id="p1-liste" class="liste-a-jouer"></div>
+            </details>
+          </div>
+
+          <!-- Préparation de la Phase 2 -->
+          <div class="carte" id="bloc-prep">
+            <h2>Préparer la Phase 2</h2>
+            <div class="grille-2">
+              <div>
+                <h3>1. Ordre de passage</h3>
+                <div id="prep-ordre"></div>
+                <div class="boutons" style="margin-top:8px">
+                  <button id="btn-ordre-auto" class="btn btn-discret btn-petit">Revenir au classement</button>
+                  <button id="btn-departage" class="btn btn-discret btn-petit">Question de départage…</button>
+                </div>
+                <h3>2. Grille</h3>
+                <button id="btn-tirer" class="btn btn-secondaire">Tirer la grille</button>
+                <h3>3. Thèmes (2 par joueur)</h3>
+                <div id="prep-themes"></div>
+              </div>
+              <div>
+                <div id="prep-grille"></div>
+                <button id="btn-demarrer-p2" class="btn btn-principal" style="margin-top:12px">Démarrer la Phase 2</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phase 2 -->
+          <div class="carte" id="bloc-p2">
+            <div class="entete-liste">
+              <h2 id="p2-titre">Phase 2</h2>
+              <button id="btn-departage-2" class="btn btn-discret btn-petit">Question de départage…</button>
+            </div>
+            <div class="grille-2">
+              <div id="p2-grille"></div>
+              <div id="p2-apercu"></div>
+            </div>
           </div>
         </div>
       </div>
     </section>
+
+    <dialog id="dlg-departage">
+      <form method="dialog" class="carte-etroite" style="padding:20px">
+        <h2>Question de départage</h2>
+        <p class="discret">Une question non jouée est tirée au hasard. Le premier joueur coché qui répond juste gagne (aucun point attribué).</p>
+        <div id="departage-joueurs" style="display:grid;gap:6px"></div>
+        <div class="boutons">
+          <button value="annuler" class="btn btn-discret">Annuler</button>
+          <button value="ok" class="btn btn-principal">Lancer le départage</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- Onglet Réglages -->
     <section id="onglet-reglages" class="panneau" hidden>

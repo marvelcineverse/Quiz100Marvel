@@ -1,11 +1,14 @@
+// Écran joueur : rejoindre avec le code, répondre quand on est sollicité.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, voyant, COULEURS_JOUEURS } from './jeu.js';
-import { elementMedia } from './media.js';
+import {
+  el, remplir, local, synchroniser, propositions, enteteTour, voyant,
+  couleurJoueur, nomJoueur, formatTemps, grille,
+} from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_joueur_jeton';
 
-let moi = null;            // { id, nom, jeton }
+let moi = null;             // { id, nom, jeton }
 let etat = null;
 const reponses = new Map(); // tour_id -> choix
 let envoiEnCours = false;
@@ -34,6 +37,12 @@ $('#form-rejoindre').addEventListener('submit', async (e) => {
   }
 });
 
+function flash(txt) {
+  const m = el('p', { class: 'flash' }, txt);
+  $('#zone').prepend(m);
+  setTimeout(() => m.remove(), 4000);
+}
+
 async function repondre(tour, i) {
   if (envoiEnCours || reponses.has(tour.id)) return;
   envoiEnCours = true;
@@ -44,76 +53,114 @@ async function repondre(tour, i) {
   } catch (ex) {
     if (!/déjà répondu/.test(ex.message)) reponses.delete(tour.id);
     afficher(true);
-    const m = el('p', { class: 'flash' }, ex.message);
-    $('#zone').prepend(m);
-    setTimeout(() => m.remove(), 4000);
+    flash(ex.message);
   } finally {
     envoiEnCours = false;
   }
 }
 
+const rangTexte = (r, n) => `${r}${r === 1 ? 'er' : 'e'} sur ${n}`;
+
+// Message d'en-tête selon le rôle du joueur dans la question
+function roleMessage(tour) {
+  const sollicite = tour.sollicites.includes(moi.id);
+  if (tour.phase === 0) return sollicite ? 'Question de départage : le premier qui répond juste gagne !' : 'Question de départage entre d\'autres joueurs';
+  if (tour.phase === 1) return null;
+  if (!sollicite) {
+    return tour.proprietaire
+      ? `${nomJoueur(etat, tour.joueur_actif)} tente de voler ${nomJoueur(etat, tour.proprietaire)}`
+      : `Au tour de ${nomJoueur(etat, tour.joueur_actif)}`;
+  }
+  if (tour.proprietaire === moi.id) return `${nomJoueur(etat, tour.joueur_actif)} vole ton thème ! Droit de réponse : réponds à l'aveugle`;
+  if (tour.proprietaire) return `Vol sur le thème de ${nomJoueur(etat, tour.proprietaire)} : réponds à l'aveugle`;
+  return 'À toi de jouer !';
+}
+
 function afficher(force = false) {
   if (!moi || !etat) return;
   const zone = $('#zone');
+  const p = etat.partie;
   const joueurs = etat.joueurs ?? [];
-  const idx = joueurs.findIndex(j => j.id === moi.id);
-  const moiEtat = joueurs[idx];
+  const moiEtat = joueurs.find(j => j.id === moi.id);
 
   // bandeau
   $('#moi-nom').textContent = moi.nom;
   $('#moi-score').textContent = moiEtat?.score ?? 0;
-  const classement = [...joueurs].sort((a, b) => b.score - a.score);
-  const rang = classement.findIndex(j => j.id === moi.id) + 1;
-  $('#moi-rang').textContent = rang && etat.partie?.statut === 'en_cours' ? `${rang}${rang === 1 ? 'er' : 'e'} sur ${joueurs.length}` : '';
-  document.body.style.setProperty('--equipe', idx >= 0 ? COULEURS_JOUEURS[idx % COULEURS_JOUEURS.length] : 'var(--violet)');
+  $('#moi-rang').textContent = moiEtat && p?.phase > 0 ? `${rangTexte(moiEtat.rang, joueurs.length)} · ${formatTemps(moiEtat.temps_ms)}` : '';
+  document.body.style.setProperty('--equipe', moiEtat ? couleurJoueur(etat, moi.id) : 'var(--violet)');
 
-  if (idx < 0) {
-    remplir(zone, el('div', { class: 'attente' }, el('h2', {}, "Tu ne fais plus partie de la partie"),
+  if (!moiEtat) {
+    remplir(zone, el('div', { class: 'attente' }, el('h2', {}, 'Tu ne fais plus partie de la partie'),
       el('button', { class: 'btn btn-secondaire', onclick: () => { local.effacer(CLE); location.reload(); } }, 'Rejoindre à nouveau')));
     return;
   }
 
   const tour = etat.tour;
-  const cle = tour ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}` : `attente-${etat.partie?.statut}-${joueurs.length}`;
+  const cle = tour
+    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}`
+    : `attente-${p?.phase}-${p?.tour_p2}-${etat.version}`;
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
 
   if (!tour) {
-    remplir(zone, el('div', { class: 'attente' },
-      el('h2', {}, etat.partie?.statut === 'lobby' ? 'Tu es bien inscrit !' : 'Prochaine question dans un instant…'),
-      el('p', { class: 'discret' }, etat.partie?.statut === 'lobby'
-        ? `Joueurs : ${joueurs.map(j => j.nom).join(', ')}`
-        : 'Garde cette page ouverte.')));
+    remplir(zone, attente());
     return;
   }
 
+  const sollicite = tour.sollicites.includes(moi.id);
   const monChoix = reponses.has(tour.id) ? reponses.get(tour.id) : null;
   const revele = tour.etape === 'revelee';
-  const ouvert = tour.etape === 'question' && monChoix === null;
-  const media = tour.media && !/^audio/i.test(tour.type ?? '') ? elementMedia(tour.type, tour.media, { controles: false }) : null;
+  const ouvert = sollicite && tour.etape === 'question' && monChoix === null;
 
   let statut;
   if (revele) {
     const r = tour.reponses?.find(x => x.joueur_id === moi.id);
-    statut = !r ? el('p', { class: 'statut' }, 'Pas de réponse.')
-      : r.points > 0 ? el('p', { class: 'statut ok' }, `Bonne réponse ! +${r.points} pt${r.points > 1 ? 's' : ''}`)
-        : r.correct ? el('p', { class: 'statut' }, 'Juste, mais quelqu\'un a été plus rapide !')
-          : el('p', { class: 'statut ko' }, 'Raté !');
+    if (!sollicite) statut = null;
+    else if (!r) statut = el('p', { class: 'statut' }, 'Pas de réponse.');
+    else if (r.points > 0) statut = el('p', { class: 'statut ok' }, `Bonne réponse ! +${r.points} pt${r.points > 1 ? 's' : ''}`);
+    else if (r.correct) statut = el('p', { class: 'statut' }, tour.phase === 0 ? 'Juste, mais quelqu\'un a été plus rapide !' : 'Juste, mais le voleur a trouvé avant toi.');
+    else statut = el('p', { class: 'statut ko' }, 'Raté !');
+  } else if (!sollicite) {
+    statut = el('p', { class: 'statut' }, 'Tu ne réponds pas à cette question.');
   } else if (monChoix !== null) {
-    const attendus = joueurs.length - tour.ont_repondu.length;
-    statut = el('p', { class: 'statut' }, attendus > 0 ? `Réponse envoyée ✓ · ${attendus} joueur${attendus > 1 ? 's' : ''} en réflexion` : 'Réponse envoyée ✓');
+    const attendus = tour.sollicites.length - tour.ont_repondu.length;
+    statut = el('p', { class: 'statut' }, attendus > 0 ? `Réponse envoyée ✓ · en attente de ${attendus} joueur${attendus > 1 ? 's' : ''}` : 'Réponse envoyée ✓');
   } else if (tour.etape === 'fermee') {
     statut = el('p', { class: 'statut ko' }, 'Réponses fermées');
   } else {
-    statut = el('p', { class: 'statut' }, tour.categorie === 'eclair' ? 'Éclair : le premier qui répond juste marque !' : 'À toi de jouer');
+    statut = null;
   }
 
-  remplir(zone, 
-    el('div', { class: 'meta' }, enteteTour(tour)),
-    media,
+  const role = roleMessage(tour);
+  remplir(zone,
+    el('div', { class: 'meta' }, enteteTour(tour, etat)),
+    role ? el('p', { class: `role ${sollicite ? 'actif' : ''}` }, role) : null,
     el('h2', { class: 'question' }, tour.question),
     propositions(tour, { choix: monChoix, bonne: revele ? tour.bonne_index : null, actif: ouvert, onChoisir: (i) => repondre(tour, i) }),
     statut,
+  );
+}
+
+function attente() {
+  const p = etat.partie;
+  if (!p) return el('div', { class: 'attente' }, el('h2', {}, 'Partie terminée'));
+  if (p.phase === 0) {
+    return el('div', { class: 'attente' }, el('h2', {}, 'Tu es bien inscrit !'),
+      el('p', { class: 'discret' }, `Joueurs : ${etat.joueurs.map(j => j.nom).join(', ')}`));
+  }
+  if (p.phase === 1) {
+    return el('div', { class: 'attente' }, el('h2', {}, 'Prochaine question dans un instant…'),
+      el('p', { class: 'discret' }, 'Garde cette page ouverte.'));
+  }
+  // Phase 2 : grille et joueur du tour
+  const mesThemes = (etat.themes ?? []).filter(t => t.joueur_id === moi.id).map(t => t.theme);
+  const aMoi = etat.joueur_du_tour === moi.id;
+  const fini = p.tour_p2 >= p.nb_tours_p2;
+  return el('div', { class: 'attente attente-grille' },
+    el('h2', {}, fini ? 'Fin de la Phase 2' : aMoi ? 'À toi de choisir une case !' : `Au tour de ${nomJoueur(etat, etat.joueur_du_tour)}`),
+    !fini ? el('p', { class: 'discret' }, `Tour ${p.tour_p2 + 1} / ${p.nb_tours_p2}${aMoi ? ' · annonce ta case à voix haute' : ''}`) : null,
+    mesThemes.length ? el('p', { class: 'discret' }, `Tes thèmes : ${mesThemes.join(' · ')}`) : null,
+    grille(etat),
   );
 }
 

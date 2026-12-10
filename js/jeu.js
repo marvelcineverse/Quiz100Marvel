@@ -2,11 +2,54 @@
 import { sb, rpc } from './supa.js';
 
 export const LETTRES = ['A', 'B', 'C', 'D'];
-export const CATEGORIES = {
-  eclair: 'Éclair', identification: 'Identification', pointue: 'Pointue',
-  variante: 'Variante', departage: 'Départage', autre: 'Question',
-};
+// Couleurs des joueurs (par ordre d'inscription) et des cases neutres
 export const COULEURS_JOUEURS = ['#e62429', '#2f7bff', '#2fbf71', '#f0a030', '#b25cff'];
+export const COULEUR_NEUTRE = '#8a8fa8';
+// Équipes de viewers (Phase 2) : Avengers, X-Men, Gardiens, Fantastiques
+export const COULEURS_EQUIPES = ['#e62429', '#f0c030', '#2fbf71', '#2f7bff'];
+export const couleurJoueur = (etat, id) => {
+  const j = etat?.joueurs?.find(x => x.id === id);
+  return j ? COULEURS_JOUEURS[(j.ordre - 1) % COULEURS_JOUEURS.length] : COULEUR_NEUTRE;
+};
+export const nomJoueur = (etat, id) => etat?.joueurs?.find(x => x.id === id)?.nom ?? '?';
+export const COLONNES = ['A', 'B', 'C', 'D', 'E', 'F'];
+export const nomCase = (pos) => `${COLONNES[pos % 6]}${Math.floor(pos / 6) + 1}`;
+
+export function formatTemps(ms) {
+  const s = (ms ?? 0) / 1000;
+  return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')}`;
+}
+
+// Joueurs triés par classement (points, puis temps cumulé)
+export const classement = (joueurs) => [...(joueurs ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
+
+// Grille 6x6. options : { onCase(position), selection, admin (grille_admin pour les thèmes) }
+export function grille(etat, { onCase = null, selection = null, themesAdmin = null } = {}) {
+  const cases = etat?.grille ?? [];
+  const t = etat?.tour;
+  return el('div', { class: 'grille' },
+    el('span', {}), COLONNES.map(c => el('span', { class: 'grille-entete' }, c)),
+    [0, 1, 2, 3, 4, 5].map(l => [
+      el('span', { class: 'grille-entete' }, String(l + 1)),
+      cases.slice(l * 6, l * 6 + 6).map(c => {
+        const couleur = c.neutre ? COULEUR_NEUTRE : couleurJoueur(etat, c.proprietaire);
+        const theme = themesAdmin ? themesAdmin.find(x => x.position === c.position)?.theme : c.theme;
+        const enCours = t && t.case_position === c.position && t.etape !== 'revelee';
+        const classes = ['case', c.jouee ? 'jouee' : '', enCours ? 'en-cours' : '', selection === c.position ? 'selection' : ''];
+        return el(onCase && !c.jouee ? 'button' : 'div', {
+          class: classes.join(' '),
+          style: `--c:${couleur}`,
+          type: onCase ? 'button' : null,
+          onclick: onCase && !c.jouee ? () => onCase(c.position) : null,
+          title: theme ?? (c.neutre ? 'Neutre' : ''),
+        },
+          el('b', {}, nomCase(c.position)),
+          theme || c.neutre ? el('span', { class: 'case-theme' }, c.neutre ? 'Neutre' : theme) : null,
+          c.jouee && c.marque_par?.length ? el('span', { class: 'case-marque' }, c.marque_par.map(id => nomJoueur(etat, id)).join(', ')) : null,
+        );
+      }),
+    ]));
+}
 
 export function el(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
@@ -16,13 +59,13 @@ export function el(tag, attrs = {}, ...enfants) {
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of enfants.flat()) if (c !== null && c !== undefined && c !== false) e.append(c);
+  for (const c of enfants.flat(Infinity)) if (c !== null && c !== undefined && c !== false) e.append(c);
   return e;
 }
 
 // Remplace le contenu d'un élément en ignorant les valeurs vides
 export function remplir(parent, ...enfants) {
-  parent.replaceChildren(...enfants.flat().filter(c => c !== null && c !== undefined && c !== false));
+  parent.replaceChildren(...enfants.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
 }
 
 export const local = {
@@ -111,13 +154,17 @@ export function propositions(tour, { choix = null, bonne = null, actif = false, 
   }));
 }
 
-export function enteteTour(tour) {
-  return [
-    `Question ${tour.numero}`,
-    CATEGORIES[tour.categorie] ?? 'Question',
-    tour.manche ? `Manche ${tour.manche}` : null,
-    tour.points ? `${tour.points} pt${tour.points > 1 ? 's' : ''}` : null,
-  ].filter(Boolean).join(' · ');
+export function enteteTour(tour, etat = null) {
+  if (tour.phase === 0) return 'Question de départage';
+  if (tour.phase === 1) return `Phase 1 · Question ${tour.numero}`;
+  const parts = [`Phase 2 · Tour ${tour.numero}`];
+  if (tour.case_position !== null && tour.case_position !== undefined) parts.push(`Case ${nomCase(tour.case_position)}`);
+  if (etat && tour.joueur_actif) {
+    parts.push(tour.proprietaire
+      ? `${nomJoueur(etat, tour.joueur_actif)} vole ${nomJoueur(etat, tour.proprietaire)}`
+      : nomJoueur(etat, tour.joueur_actif));
+  }
+  return parts.join(' · ');
 }
 
 // Barre de minuteur animée jusqu'à finIso ; renvoie l'élément.

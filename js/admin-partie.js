@@ -1,7 +1,9 @@
-// Onglet "Partie" de l'admin : création, joueurs, pilotage des questions.
+// Onglet "Partie" de l'admin : partie, Phase 1, préparation et pilotage de la Phase 2.
 import { rpc } from './supa.js';
-import { el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES, CATEGORIES, COULEURS_JOUEURS } from './jeu.js';
-import { elementMedia } from './media.js';
+import {
+  el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES,
+  couleurJoueur, nomJoueur, nomCase, formatTemps, classement, grille,
+} from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 let code = null;
@@ -10,6 +12,8 @@ let etat = null;
 let sync = null;
 let suivi = null;
 let cleTour = null;
+let caseChoisie = null;
+const revelationsAuto = new Set();
 
 function toast(msg, erreur = false) {
   const t = $('#toast');
@@ -20,13 +24,13 @@ function toast(msg, erreur = false) {
   toast.m = setTimeout(() => { t.hidden = true; }, erreur ? 6000 : 2500);
 }
 
-// Appelle une action admin, applique l'état renvoyé
+// Appelle une action admin et applique l'état renvoyé
 async function action(nom, args = {}, bouton = null) {
   if (bouton) bouton.disabled = true;
   try {
     const e = await rpc(nom, { p_code: code, ...args });
-    sync.appliquer(e);
-    return e;
+    if (e && typeof e === 'object' && 'version' in e) sync.appliquer(e);
+    return e ?? true;
   } catch (ex) {
     toast(ex.message, true);
     return null;
@@ -35,178 +39,368 @@ async function action(nom, args = {}, bouton = null) {
   }
 }
 
+const phase = () => etat?.partie?.phase ?? -1;
+const tourEnCours = () => etat?.tour && etat.tour.etape !== 'revelee';
+const qParId = (id) => questions.find(q => q.id === id);
+const estPhase = (q, n) => String(q.phase_jeu ?? '').replace(/\D/g, '') === String(n);
+const pastille = (couleur) => el('span', { class: 'pastille-couleur', style: `background:${couleur}` });
+
+// Fiche complète d'une question (admin uniquement)
+function ficheQuestion(q, { bonne = true } = {}) {
+  if (!q) return el('p', { class: 'erreur' }, 'Question introuvable dans la liste (recharge l\'onglet Questions).');
+  return el('div', { class: 'fiche-admin' },
+    el('div', { class: 'meta' }, [q.id, q.programme, q.difficulte, estPhase(q, 2) ? q.theme : null].filter(Boolean).join(' · ')),
+    el('p', { class: 'apercu-question' }, q.question),
+    bonne ? el('p', {}, 'Réponse : ', el('b', { class: 'bonne-txt' }, q.bonne_reponse),
+      el('span', { class: 'discret' }, ` · ${[q.mauvaise_1, q.mauvaise_2, q.mauvaise_3].join(' · ')}`)) : null,
+    q.source ? el('p', { class: 'discret source' }, `Source : ${q.source}`) : null,
+  );
+}
+
 // ------------------------------------------------------------ partie et joueurs
 function afficherPartie() {
   const p = etat?.partie;
-  const statut = { lobby: 'Inscriptions ouvertes', en_cours: 'En cours', terminee: 'Terminée' }[p?.statut] ?? 'Aucune partie';
-  $('#p-infos').replaceChildren(
+  const libelle = !p ? 'Aucune partie' : ['Inscriptions ouvertes', 'Phase 1', 'Phase 2'][p.phase];
+  remplir($('#p-infos'),
     p ? el('div', {}, el('div', { class: 'discret' }, 'Code joueurs'), el('div', { class: 'code-partie' }, etat.code ?? '')) : null,
-    el('p', {}, el('b', {}, statut), p ? ` · ${etat.nb_viewers} viewers` : ''),
+    el('p', {}, el('b', {}, libelle), p ? ` · ${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''}` : ''),
   );
-  $('#btn-lancer').hidden = p?.statut !== 'lobby';
-  $('#duree-viewers').value = p?.duree_viewers ?? 15;
+  $('#btn-demarrer-p1').hidden = p?.phase !== 0;
 
-  $('#p-joueurs').replaceChildren(...(etat?.joueurs ?? []).map((j, i) => el('li', { style: `--c:${COULEURS_JOUEURS[i % COULEURS_JOUEURS.length]}` },
+  const joueurs = p?.phase === 0 ? etat.joueurs : classement(etat?.joueurs);
+  remplir($('#p-joueurs'), (joueurs ?? []).map(j => el('li', { style: `--c:${couleurJoueur(etat, j.id)}` },
     el('span', {}, j.nom),
-    el('span', { class: 'discret', title: 'Viewers dans son équipe' }, `👥 ${j.nb_viewers}`),
-    el('b', {}, `${j.score} pts`),
-    p?.statut === 'lobby' ? el('button', {
+    p?.phase > 0 ? el('span', { class: 'discret', title: 'Temps cumulé des bonnes réponses' }, formatTemps(j.temps_ms)) : null,
+    el('b', {}, `${j.score} pt${j.score > 1 ? 's' : ''}`),
+    p?.phase === 0 ? el('button', {
       class: 'btn btn-discret btn-petit', title: 'Retirer',
       onclick: (e) => confirm(`Retirer ${j.nom} ?`) && action('quiz_admin_retirer_joueur', { p_joueur: j.id }, e.target),
     }, '✕') : null,
   )));
-  if (!etat?.joueurs?.length) $('#p-joueurs').append(el('li', { class: 'discret' }, 'Aucun joueur pour l\'instant'));
+  $('#p-joueurs-aide').textContent = !p ? 'Crée une partie pour obtenir un code.'
+    : p.phase === 0 ? 'Les joueurs rejoignent sur joueur.html avec le code.'
+      : 'Classement : points, puis plus petit temps cumulé.';
+
+  document.querySelectorAll('#p-ecrans [data-ecran]').forEach(b => b.classList.toggle('btn-secondaire', b.dataset.ecran === p?.ecran));
+
+  // réglages (sans écraser une saisie en cours)
+  const f = $('#form-reglages');
+  if (etat?.reglages && !f.contains(document.activeElement)) {
+    for (const champ of f.elements) {
+      if (!champ.name || !(champ.name in etat.reglages)) continue;
+      if (champ.type === 'checkbox') champ.checked = !!etat.reglages[champ.name];
+      else champ.value = etat.reglages[champ.name];
+    }
+  }
 }
 
 $('#btn-nouvelle').addEventListener('click', (e) => {
-  if (etat?.partie && !confirm('Terminer la partie actuelle et en créer une nouvelle ? Les joueurs et viewers devront rejoindre à nouveau.')) return;
+  if (etat?.partie && !confirm('Terminer la partie actuelle et en créer une nouvelle ? Joueurs et viewers devront rejoindre à nouveau.')) return;
   action('quiz_admin_nouvelle_partie', {}, e.target);
 });
-$('#btn-lancer').addEventListener('click', (e) => {
-  if (!confirm(`Lancer la partie avec ${etat?.joueurs?.length ?? 0} joueur(s) ? La liste des joueurs sera figée et les viewers répartis en équipes.`)) return;
-  action('quiz_admin_lancer', {}, e.target);
+$('#btn-demarrer-p1').addEventListener('click', (e) => {
+  if (!confirm(`Démarrer la Phase 1 avec ${etat?.joueurs?.length ?? 0} joueur(s) ? Plus personne ne pourra rejoindre comme joueur.`)) return;
+  action('quiz_admin_demarrer_p1', {}, e.target);
 });
-$('#form-duree').addEventListener('submit', (e) => {
+document.querySelectorAll('#p-ecrans [data-ecran]').forEach(b => b.addEventListener('click', () => action('quiz_admin_ecran', { p_ecran: b.dataset.ecran }, b)));
+$('#form-reglages').addEventListener('submit', (e) => {
   e.preventDefault();
-  action('quiz_admin_duree_viewers', { p_secondes: Number($('#duree-viewers').value) }).then(r => r && toast('Minuteur enregistré'));
+  const r = {};
+  for (const champ of e.target.elements) {
+    if (!champ.name) continue;
+    r[champ.name] = champ.type === 'checkbox' ? champ.checked : Number(champ.value);
+  }
+  action('quiz_admin_reglages', { p_reglages: r }).then(x => x && toast('Réglages enregistrés'));
 });
-$('#btn-ecran-question').addEventListener('click', (e) => action('quiz_admin_ecran', { p_ecran: 'question' }, e.target));
-$('#btn-ecran-classement').addEventListener('click', (e) => action('quiz_admin_ecran', { p_ecran: 'classement' }, e.target));
 
 // ------------------------------------------------------------ question en cours
 function afficherTour() {
   const t = etat?.tour;
   const corps = $('#t-corps');
-  $('#btn-ecran-question').classList.toggle('btn-secondaire', etat?.partie?.ecran !== 'classement');
-  $('#btn-ecran-classement').classList.toggle('btn-secondaire', etat?.partie?.ecran === 'classement');
-
-  $('#btn-fermer').hidden = t?.etape !== 'question';
-  $('#btn-reveler').hidden = !t || t.etape === 'revelee';
+  $('#btn-cloturer').hidden = !t || t.etape === 'revelee';
   $('#btn-annuler').hidden = !t;
 
   if (!t) {
     $('#t-titre').textContent = 'Question en cours';
-    remplir(corps, el('p', { class: 'discret' }, etat?.partie?.statut === 'en_cours'
-      ? 'Choisis une question dans la liste ci-dessous.'
-      : 'Crée une partie, attends les joueurs, puis lance-la.'));
+    remplir(corps, el('p', { class: 'discret' }, phase() < 1 ? 'Crée une partie, attends les joueurs, puis démarre la Phase 1.'
+      : phase() === 1 ? 'Lance la prochaine question de la Phase 1 ci-dessous.' : 'Clique une case de la grille ci-dessous.'));
     return;
   }
 
-  $('#t-titre').textContent = enteteTour(t);
-  const joueurs = etat.joueurs ?? [];
+  $('#t-titre').textContent = enteteTour(t, etat);
   const totalViewers = (t.stats_viewers ?? []).reduce((a, b) => a + b, 0);
-  const viewersOuverts = t.etape !== 'revelee' && maintenant() < Date.parse(t.fin_viewers);
-
-  // le minuteur et le média ne sont reconstruits qu'au changement de question / étape
+  const viewersOuverts = t.phase !== 0 && t.etape !== 'revelee' && maintenant() < Date.parse(t.fin_viewers);
   const cle = `${t.id}-${t.etape}-${viewersOuverts}`;
   const reconstruire = cle !== cleTour;
   cleTour = cle;
 
-  const lignes = joueurs.map((j, i) => {
-    const r = t.reponses?.find(x => x.joueur_id === j.id);
-    const gagnant = t.gagnant_id === j.id;
+  const lignes = t.sollicites.map(id => {
+    const r = t.reponses?.find(x => x.joueur_id === id);
+    const role = t.phase === 2 && t.proprietaire ? (id === t.proprietaire ? ' (droit de réponse)' : ' (voleur)') : '';
     return el('tr', {},
-      el('td', { style: `border-left:4px solid ${COULEURS_JOUEURS[i % COULEURS_JOUEURS.length]}` }, j.nom),
+      el('td', { style: `border-left:4px solid ${couleurJoueur(etat, id)}` }, nomJoueur(etat, id) + role),
       el('td', {}, r ? `${LETTRES[r.choix]} · ${t.propositions[r.choix]}` : el('span', { class: 'discret' }, 'en réflexion…')),
       el('td', { class: r ? (r.correct ? 'ok' : 'ko') : '' }, r ? (r.correct ? '✓' : '✗') : ''),
-      el('td', { class: 'discret' }, r ? `${(r.temps_ms / 1000).toFixed(1)} s` : ''),
-      el('td', {}, t.etape === 'revelee' && r ? `${r.points > 0 ? '+' : ''}${r.points}${gagnant ? ' ⚡' : ''}` : ''),
+      el('td', { class: 'discret' }, r ? formatTemps(r.temps_ms) : ''),
+      el('td', {}, t.etape === 'revelee' && r ? `${r.points > 0 ? '+' : ''}${r.points}${t.gagnant_id === id ? ' 🏆' : ''}` : ''),
     );
   });
 
-  const blocMinuteur = viewersOuverts
-    ? (reconstruire ? minuteur(t.ouverte_le, t.fin_viewers) : corps.querySelector('.minuteur'))
-    : el('p', { class: 'discret' }, `Viewers : ${totalViewers} réponse${totalViewers > 1 ? 's' : ''}${t.etape === 'revelee' ? '' : ' · vote terminé'}`);
+  const blocViewers = t.phase === 0 ? null
+    : viewersOuverts ? (reconstruire ? minuteur(t.ouverte_le, t.fin_viewers) : corps.querySelector('.minuteur'))
+      : el('p', { class: 'discret' }, `Viewers : ${totalViewers} réponse${totalViewers > 1 ? 's' : ''} · vote terminé`);
 
-  const media = reconstruire
-    ? (t.media ? elementMedia(t.type, t.media, { controles: true }) : null)
-    : corps.querySelector('.media');
-
-  remplir(corps, 
-    media,
+  remplir(corps,
+    el('div', { class: 'meta' }, [t.question_id, t.programme, t.difficulte, t.phase === 2 ? t.theme : null].filter(Boolean).join(' · ')),
     el('p', { class: 'apercu-question' }, t.question),
     propositions(t, { bonne: t.bonne_index, stats: totalViewers ? t.stats_viewers : null }),
-    blocMinuteur,
+    t.source ? el('p', { class: 'discret source' }, `Source : ${t.source}`) : null,
+    blocViewers,
     el('table', { class: 'reponses-joueurs' }, el('tbody', {}, lignes)),
   );
 }
 
-$('#btn-fermer').addEventListener('click', (e) => action('quiz_admin_fermer', {}, e.target));
-$('#btn-reveler').addEventListener('click', (e) => {
+async function cloturer(bouton, auto = false) {
   const t = etat?.tour;
-  const reste = t ? Math.ceil((Date.parse(t.fin_viewers) - maintenant()) / 1000) : 0;
-  const manquants = (etat?.joueurs?.length ?? 0) - (t?.reponses?.length ?? 0);
-  const alertes = [];
-  if (reste > 0 && etat.nb_viewers > 0) alertes.push(`les viewers ont encore ${reste} s`);
-  if (manquants > 0) alertes.push(`${manquants} joueur(s) n'ont pas répondu`);
-  if (alertes.length && !confirm(`Révéler maintenant ? Attention : ${alertes.join(' et ')}.`)) return;
-  action('quiz_admin_reveler', {}, e.target);
-});
+  if (!t || t.etape === 'revelee') return;
+  if (!auto) {
+    const reste = t.phase === 0 ? 0 : Math.ceil((Date.parse(t.fin_viewers) - maintenant()) / 1000);
+    const manquants = t.sollicites.length - (t.ont_repondu?.length ?? 0);
+    const alertes = [];
+    if (reste > 0 && etat.nb_viewers > 0) alertes.push(`les viewers ont encore ${reste} s`);
+    if (manquants > 0) alertes.push(`${manquants} joueur(s) n'ont pas répondu`);
+    if (alertes.length && !confirm(`Clôturer maintenant ? Attention : ${alertes.join(' et ')}.`)) return;
+  }
+  await action('quiz_admin_reveler', {}, bouton);
+}
+$('#btn-cloturer').addEventListener('click', (e) => cloturer(e.target));
 $('#btn-annuler').addEventListener('click', (e) => {
-  const revelee = etat?.tour?.etape === 'revelee';
-  if (!confirm(revelee
-    ? 'Annuler cette question ? Les points donnés seront retirés aux joueurs et aux viewers.'
+  if (!confirm(etat?.tour?.etape === 'revelee'
+    ? 'Annuler cette question ? Les points et temps donnés seront retirés (joueurs, viewers, équipes).'
     : 'Annuler cette question ? Les réponses déjà données seront effacées.')) return;
   action('quiz_admin_annuler', {}, e.target);
 });
 
-// ------------------------------------------------------------ questions à jouer
-function groupeDe(q) {
-  if (q.reserve) return 'Réserves / départage';
-  return [q.phase_jeu || 'Sans phase', q.manche_auto ? `manche ${q.manche_auto}` : null].filter(Boolean).join(' · ');
-}
-
-function afficherListe() {
-  const jouables = questions.filter(q => q.jouable && !q.retiree);
-  const groupes = [...new Set(jouables.map(groupeDe))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-  const sel = $('#f-jouer');
-  const garde = sel.value || groupes.find(g => g.startsWith('Phase 1')) || '';
-  sel.replaceChildren(el('option', { value: '' }, 'Toutes'), ...groupes.map(g => el('option', { value: g }, g)));
-  sel.value = groupes.includes(garde) ? garde : '';
-
-  const jouees = new Set(etat?.questions_jouees ?? []);
-  const enCours = etat?.tour && etat.tour.etape !== 'revelee';
-  const peutOuvrir = etat?.partie?.statut === 'en_cours' && !enCours;
-  const filtre = sel.value;
-  const liste = jouables.filter(q => !filtre || groupeDe(q) === filtre);
-
-  const zone = $('#liste-a-jouer');
-  remplir(zone, );
-  let groupe = null;
-  for (const q of liste) {
-    const g = groupeDe(q);
-    if (g !== groupe && !filtre) { zone.append(el('div', { class: 'groupe' }, g)); groupe = g; }
-    const deja = jouees.has(q.id);
-    zone.append(el('div', { class: `a-jouer ${deja ? 'jouee' : ''}`, title: q.question },
-      el('span', { class: 'mono' }, q.id),
-      el('span', { class: 'cat' }, q.manche_zone ?? ''),
-      el('span', { class: 'q' }, q.question),
-      el('button', {
-        class: `btn btn-petit ${deja ? 'btn-discret' : 'btn-principal'}`,
-        disabled: !peutOuvrir,
-        title: peutOuvrir ? '' : (enCours ? 'Révèle ou annule d\'abord la question en cours' : 'Lance d\'abord la partie'),
-        onclick: (e) => (!deja || confirm(`${q.id} a déjà été jouée. La rejouer ?`)) && action('quiz_admin_ouvrir', { p_question: q.id }, e.target),
-      }, deja ? 'Rejouer' : 'Ouvrir'),
-    ));
+// Révélation automatique : tous les sollicités ont répondu et le minuteur viewers est écoulé
+function verifierAuto() {
+  const t = etat?.tour;
+  if (!t || t.etape === 'revelee' || !$('#auto-reveler').checked || revelationsAuto.has(t.id)) return;
+  const tousRepondu = (t.ont_repondu?.length ?? 0) >= t.sollicites.length;
+  const viewersFini = t.phase === 0 || !etat.nb_viewers || maintenant() >= Date.parse(t.fin_viewers) + 1200;
+  if (tousRepondu && viewersFini) {
+    revelationsAuto.add(t.id);
+    cloturer(null, true);
   }
-  const nonJouables = questions.filter(q => !q.jouable && !q.retiree).length;
-  if (nonJouables) zone.append(el('p', { class: 'discret' }, `${nonJouables} question(s) incomplète(s) masquée(s) : voir l'onglet Questions.`));
-  if (!liste.length) zone.append(el('p', { class: 'discret' }, 'Aucune question jouable. Importe le tableau dans l\'onglet Questions.'));
 }
-$('#f-jouer').addEventListener('change', afficherListe);
+
+// ------------------------------------------------------------ Phase 1
+function ordreP1() {
+  return questions.filter(q => estPhase(q, 1) && q.jouable && !q.retiree)
+    .sort((a, b) => (a.rang_p1 ?? 1e9) - (b.rang_p1 ?? 1e9) || a.id.localeCompare(b.id, 'fr', { numeric: true }));
+}
+
+async function enregistrerOrdreP1(ids) {
+  const ok = await action('quiz_admin_ordre_p1', { p_ids: ids });
+  if (ok) {
+    ids.forEach((id, i) => { const q = qParId(id); if (q) q.rang_p1 = i + 1; });
+    afficherP1();
+  }
+}
+
+function afficherP1() {
+  const bloc = $('#bloc-p1');
+  bloc.hidden = phase() > 1;
+  if (bloc.hidden) return;
+  const liste = ordreP1();
+  const jouees = new Set(etat?.questions_jouees ?? []);
+  const prochaine = liste.find(q => !jouees.has(q.id));
+  const peutLancer = phase() === 1 && !tourEnCours();
+  $('#p1-compteur').textContent = `· ${liste.filter(q => jouees.has(q.id)).length} / ${liste.length} jouées`;
+
+  const lancer = (q, bouton) => action('quiz_admin_lancer', { p_question: q.id }, bouton);
+  remplir($('#p1-prochaine'),
+    prochaine
+      ? el('div', { class: 'prochaine' },
+        el('div', { class: 'discret' }, 'Prochaine question (visible par toi seul) :'),
+        ficheQuestion(prochaine),
+        el('button', {
+          class: 'btn btn-principal btn-grand', disabled: !peutLancer,
+          title: peutLancer ? '' : (phase() < 1 ? 'Démarre d\'abord la Phase 1' : 'Révèle ou annule d\'abord la question en cours'),
+          onclick: (e) => lancer(prochaine, e.target),
+        }, `Lancer ${prochaine.id}`))
+      : el('p', { class: 'statut ok' }, liste.length ? 'Toutes les questions de la Phase 1 ont été jouées.' : 'Aucune question de Phase 1 : importe le tableau.'),
+  );
+
+  const ids = liste.map(q => q.id);
+  const deplacer = (i, d) => {
+    const n = [...ids];
+    [n[i], n[i + d]] = [n[i + d], n[i]];
+    enregistrerOrdreP1(n);
+  };
+  remplir($('#p1-liste'), liste.map((q, i) => el('div', { class: `a-jouer ${jouees.has(q.id) ? 'jouee' : ''}`, title: q.question },
+    el('span', { class: 'discret' }, String(i + 1).padStart(2, '0')),
+    el('span', { class: 'mono' }, q.id),
+    el('span', { class: 'q' }, q.question),
+    el('button', { class: 'btn btn-discret btn-petit', disabled: i === 0, onclick: () => deplacer(i, -1) }, '▲'),
+    el('button', { class: 'btn btn-discret btn-petit', disabled: i === liste.length - 1, onclick: () => deplacer(i, 1) }, '▼'),
+    el('button', {
+      class: 'btn btn-discret btn-petit', disabled: !peutLancer,
+      onclick: (e) => (!jouees.has(q.id) || confirm(`${q.id} a déjà été jouée. La rejouer ?`)) && lancer(q, e.target),
+    }, 'Lancer'),
+  )));
+}
+
+$('#btn-melanger').addEventListener('click', () => {
+  if (!confirm('Mélanger au hasard l\'ordre des questions de la Phase 1 ?')) return;
+  const ids = ordreP1().map(q => q.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  enregistrerOrdreP1(ids).then(() => toast('Ordre mélangé'));
+});
+
+// ------------------------------------------------------------ préparation Phase 2
+function afficherPrep() {
+  const bloc = $('#bloc-prep');
+  bloc.hidden = phase() !== 1;
+  if (bloc.hidden) return;
+
+  const ordonnes = [...(etat.joueurs ?? [])].sort((a, b) => a.rang - b.rang);
+  const ids = ordonnes.map(j => j.id);
+  const deplacer = (i, d) => {
+    const n = [...ids];
+    [n[i], n[i + d]] = [n[i + d], n[i]];
+    action('quiz_admin_ordre_joueurs', { p_ids: n });
+  };
+  const egalite = (j) => ordonnes.some(o => o.id !== j.id && o.score === j.score);
+  remplir($('#prep-ordre'), el('ol', { class: 'liste-joueurs' }, ordonnes.map((j, i) => el('li', { style: `--c:${couleurJoueur(etat, j.id)}` },
+    el('span', {}, j.nom, egalite(j) ? el('span', { class: 'alerte-txt', title: 'Même nombre de points qu\'un autre joueur' }, ' (égalité de points)') : null),
+    el('span', { class: 'discret' }, `${j.score} pts · ${formatTemps(j.temps_ms)}`),
+    el('button', { class: 'btn btn-discret btn-petit', disabled: i === 0, onclick: () => deplacer(i, -1) }, '▲'),
+    el('button', { class: 'btn btn-discret btn-petit', disabled: i === ordonnes.length - 1, onclick: () => deplacer(i, 1) }, '▼'),
+  ))));
+
+  // thèmes
+  const themes = etat.themes ?? [];
+  const compte = (id) => themes.filter(t => t.joueur_id === id).length;
+  remplir($('#prep-themes'), themes.length
+    ? el('div', { class: 'themes' }, themes.map(t => el('label', { class: 'theme-ligne' },
+      pastille(t.joueur_id ? couleurJoueur(etat, t.joueur_id) : 'transparent'),
+      el('span', {}, t.theme),
+      el('select', {
+        onchange: (e) => action('quiz_admin_attribuer_theme', { p_theme: t.theme, p_joueur: e.target.value || null }),
+      },
+        el('option', { value: '' }, '—'),
+        ordonnes.map(j => el('option', {
+          value: j.id,
+          selected: t.joueur_id === j.id,
+          disabled: t.joueur_id !== j.id && compte(j.id) >= 2,
+        }, `${j.rang}. ${j.nom} (${compte(j.id)}/2)`))))))
+    : el('p', { class: 'discret' }, 'Tire d\'abord la grille.'));
+
+  remplir($('#prep-grille'), etat.grille?.length ? grille(etat, { themesAdmin: etat.grille_admin }) : null);
+  const pret = etat.grille?.length === 36 && themes.length && themes.every(t => t.joueur_id);
+  $('#btn-demarrer-p2').disabled = !pret || tourEnCours();
+  $('#btn-demarrer-p2').title = pret ? '' : 'Tire la grille et attribue tous les thèmes';
+}
+
+$('#btn-ordre-auto').addEventListener('click', () => action('quiz_admin_ordre_joueurs', { p_ids: null }));
+$('#btn-tirer').addEventListener('click', (e) => {
+  if (etat?.grille?.length && !confirm('Retirer une nouvelle grille ? Le placement et les questions changent (les attributions de thèmes sont conservées).')) return;
+  action('quiz_admin_tirer_grille', {}, e.target);
+});
+$('#btn-demarrer-p2').addEventListener('click', (e) => {
+  const ordre = [...etat.joueurs].sort((a, b) => a.rang - b.rang).map(j => j.nom).join(', ');
+  if (!confirm(`Démarrer la Phase 2 ? Ordre de passage : ${ordre}. Les thèmes et l'ordre seront figés, les viewers répartis en équipes.`)) return;
+  action('quiz_admin_demarrer_p2', {}, e.target);
+});
+
+// ------------------------------------------------------------ Phase 2
+function afficherP2() {
+  const bloc = $('#bloc-p2');
+  bloc.hidden = phase() !== 2;
+  if (bloc.hidden) return;
+  const p = etat.partie;
+  const fini = p.tour_p2 >= p.nb_tours_p2;
+  $('#p2-titre').textContent = fini
+    ? `Phase 2 · ${p.tour_p2} tours joués (fin prévue)`
+    : `Phase 2 · Tour ${p.tour_p2 + 1} / ${p.nb_tours_p2} · Au tour de ${nomJoueur(etat, etat.joueur_du_tour)}`;
+
+  if (caseChoisie !== null && etat.grille.find(c => c.position === caseChoisie)?.jouee) caseChoisie = null;
+  remplir($('#p2-grille'), grille(etat, {
+    themesAdmin: etat.grille_admin,
+    selection: caseChoisie,
+    onCase: (pos) => { caseChoisie = pos; afficherP2(); },
+  }));
+
+  const zone = $('#p2-apercu');
+  if (caseChoisie === null) {
+    remplir(zone, el('p', { class: 'discret' }, `Le joueur annonce une case à l'oral, clique-la pour voir la question.`),
+      el('p', {}, el('b', {}, nomJoueur(etat, etat.joueur_du_tour)), ' joue ce tour.'));
+    return;
+  }
+  const ca = etat.grille_admin.find(c => c.position === caseChoisie);
+  const cp = etat.grille.find(c => c.position === caseChoisie);
+  const actif = etat.joueur_du_tour;
+  const vol = !cp.neutre && cp.proprietaire && cp.proprietaire !== actif;
+  const info = cp.neutre ? 'Case neutre'
+    : vol ? `Vol ! Thème de ${nomJoueur(etat, cp.proprietaire)}, qui a un droit de réponse`
+      : `Thème de ${nomJoueur(etat, actif)}`;
+  remplir(zone,
+    el('h3', {}, `Case ${nomCase(caseChoisie)} · ${ca.theme ?? 'Neutre'}`),
+    el('p', { class: vol ? 'alerte-txt' : '' }, info),
+    ficheQuestion(qParId(ca.question_id)),
+    el('div', { class: 'boutons' },
+      el('button', {
+        class: 'btn btn-principal btn-grand', disabled: tourEnCours(),
+        onclick: (e) => action('quiz_admin_lancer_case', { p_position: caseChoisie }, e.target).then(r => { if (r) caseChoisie = null; }),
+      }, 'Lancer'),
+      el('button', {
+        class: 'btn btn-discret',
+        onclick: (e) => confirm('Remplacer la question de cette case par une question de remplacement du même thème ?')
+          && action('quiz_admin_remplacer_case', { p_position: caseChoisie }, e.target),
+      }, 'Remplacer la question'),
+      el('button', { class: 'btn btn-discret', onclick: () => { caseChoisie = null; afficherP2(); } }, 'Annuler'),
+    ));
+}
+
+// ------------------------------------------------------------ départage
+function ouvrirDepartage() {
+  const joueurs = classement(etat?.joueurs);
+  const egalites = new Set(joueurs.filter(j => joueurs.some(o => o.id !== j.id && o.score === j.score)).map(j => j.id));
+  remplir($('#departage-joueurs'), joueurs.map(j => el('label', { class: 'case' },
+    el('input', { type: 'checkbox', value: j.id, checked: egalites.has(j.id) }),
+    `${j.nom} · ${j.score} pts · ${formatTemps(j.temps_ms)}`)));
+  $('#dlg-departage').showModal();
+}
+$('#btn-departage').addEventListener('click', ouvrirDepartage);
+$('#btn-departage-2').addEventListener('click', ouvrirDepartage);
+$('#dlg-departage').addEventListener('close', () => {
+  if ($('#dlg-departage').returnValue !== 'ok') return;
+  const ids = [...document.querySelectorAll('#departage-joueurs input:checked')].map(i => i.value);
+  action('quiz_admin_departage', { p_joueurs: ids });
+});
 
 // ------------------------------------------------------------ synchro
-function surEtat(e) {
-  etat = e;
+function afficherTout() {
   afficherPartie();
   afficherTour();
-  afficherListe();
-  // pendant une question : suivi rapproché des votes (1 seul client, l'admin)
-  clearInterval(suivi);
-  if (e?.tour && e.tour.etape !== 'revelee') suivi = setInterval(() => sync.rafraichir(), 1500);
+  afficherP1();
+  afficherPrep();
+  afficherP2();
 }
 
-window.addEventListener('quiz:questions', (e) => { questions = e.detail.questions; afficherListe(); });
+function surEtat(e) {
+  etat = e;
+  afficherTout();
+  verifierAuto();
+  // pendant une question : suivi rapproché des réponses et votes (1 seul client, l'admin)
+  clearInterval(suivi);
+  if (tourEnCours()) suivi = setInterval(() => sync.rafraichir(), 1500);
+}
+
+window.addEventListener('quiz:questions', (e) => { questions = e.detail.questions; if (etat) afficherTout(); });
 window.addEventListener('quiz:connecte', (e) => {
   code = e.detail.code;
   if (sync) { sync.rafraichir(); return; }

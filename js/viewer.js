@@ -1,19 +1,19 @@
+// Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, COULEURS_JOUEURS } from './jeu.js';
-import { elementMedia } from './media.js';
+import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, COULEURS_EQUIPES } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
 
-let moi = null;              // { jeton, id, pseudo, score, equipe, equipe_nom, choix }
+let moi = null;              // { jeton, id, pseudo, score, temps_ms, rang, equipe, equipe_nom, choix }
 let etat = null;
 const votes = new Map();     // tour_id -> choix
-const comptes = new Set();   // tours déjà ajoutés au score affiché
-let tourAffiche = null;
-let etapeAffichee = null;
+const majApresRevelation = new Set();
+let cleAffichee = null;
 let attenteFin = null;
+let demandeEnCours = false;
 
-// ------------------------------------------------------------ inscription
+// ------------------------------------------------------------ inscription / mise à jour
 async function rejoindre(pseudo, jeton) {
   moi = await rpc('quiz_viewer_rejoindre', { p_pseudo: pseudo ?? '', p_jeton: jeton ?? null });
   local.ecrire(CLE, moi.jeton);
@@ -21,6 +21,16 @@ async function rejoindre(pseudo, jeton) {
   $('#ecran-rejoindre').hidden = true;
   $('#ecran-jeu').hidden = false;
   afficherBandeau();
+}
+
+// relit score, rang et équipe auprès du serveur, étalé dans le temps pour ne pas tout envoyer d'un coup
+function demanderMaj(delaiMax) {
+  if (demandeEnCours || !moi) return;
+  demandeEnCours = true;
+  setTimeout(() => rejoindre('', moi.jeton)
+    .then(() => afficher(true))
+    .catch(() => {})
+    .finally(() => { demandeEnCours = false; }), Math.random() * delaiMax);
 }
 
 $('#form-rejoindre').addEventListener('submit', async (e) => {
@@ -37,10 +47,12 @@ $('#form-rejoindre').addEventListener('submit', async (e) => {
 });
 
 function afficherBandeau() {
+  if (!moi) return;
   $('#moi-pseudo').textContent = moi.pseudo;
-  const idx = etat?.joueurs?.findIndex(j => j.id === moi.equipe) ?? -1;
-  $('#moi-equipe').textContent = moi.equipe_nom ? `Équipe ${moi.equipe_nom}` : 'Équipe attribuée au lancement';
-  document.body.style.setProperty('--equipe', idx >= 0 ? COULEURS_JOUEURS[idx % COULEURS_JOUEURS.length] : 'var(--violet)');
+  const n = etat?.nb_viewers ?? 0;
+  const rang = moi.score > 0 && n ? ` · ${moi.rang}${moi.rang === 1 ? 'er' : 'e'} sur ${n}` : '';
+  $('#moi-equipe').textContent = (moi.equipe_nom ? `Équipe ${moi.equipe_nom}` : 'Équipes tirées en Phase 2') + rang;
+  document.body.style.setProperty('--equipe', moi.equipe !== null && moi.equipe !== undefined ? COULEURS_EQUIPES[moi.equipe] : 'var(--violet)');
   $('#moi-score').textContent = moi.score;
 }
 
@@ -54,14 +66,28 @@ async function voter(tour, i) {
   } catch (ex) {
     votes.delete(tour.id);
     afficher(true);
-    message(ex.message);
+    const m = el('p', { class: 'flash' }, ex.message);
+    $('#zone').prepend(m);
+    setTimeout(() => m.remove(), 4000);
   }
 }
 
-function message(txt) {
-  const m = el('p', { class: 'flash' }, txt);
-  $('#zone').prepend(m);
-  setTimeout(() => m.remove(), 4000);
+// ------------------------------------------------------------ classements
+function classements() {
+  const top = etat?.top_viewers ?? [];
+  const equipes = [...(etat?.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
+  const enP2 = etat?.partie?.phase === 2;
+  return el('div', { class: 'classements' },
+    enP2 && equipes.length ? el('section', {},
+      el('h3', {}, 'Équipes'),
+      el('ol', { class: 'liste-classement' }, equipes.map(e => el('li', {
+        class: e.numero === moi?.equipe ? 'moi' : '', style: `--c:${COULEURS_EQUIPES[e.numero]}`,
+      }, el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, `${e.score} pts`))))) : null,
+    top.length && top[0].score > 0 ? el('section', {},
+      el('h3', {}, 'Top viewers'),
+      el('ol', { class: 'liste-classement' }, top.filter(v => v.score > 0).map(v => el('li', { class: v.pseudo === moi?.pseudo ? 'moi' : '' },
+        el('span', {}, v.pseudo), el('span', { class: 'discret' }, formatTemps(v.temps_ms)), el('b', {}, `${v.score} pts`))))) : null,
+  );
 }
 
 // ------------------------------------------------------------ affichage
@@ -72,43 +98,47 @@ function afficher(force = false) {
   const partie = etat?.partie;
 
   if (!partie) {
-    remplir(zone, el('div', { class: 'attente' }, el('h2', {}, 'Aucune partie en cours'), el('p', { class: 'discret' }, 'Reste sur cette page, elle se mettra à jour toute seule.')));
-    tourAffiche = null;
+    remplir(zone, el('div', { class: 'attente' }, el('h2', {}, 'Aucune partie en cours'),
+      el('p', { class: 'discret' }, 'Reste sur cette page, elle se mettra à jour toute seule.')));
+    cleAffichee = null;
     return;
   }
 
-  const ouvert = tour && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
-  const cleAffichage = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}` : `attente-${partie.statut}`;
-  if (!force && cleAffichage === etapeAffichee) return;
-  etapeAffichee = cleAffichage;
-  tourAffiche = tour?.id ?? null;
+  const ouvert = tour && tour.phase !== 0 && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
+  const cle = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}-${moi.score}` : `attente-${partie.phase}-${etat.version}`;
+  if (!force && cle === cleAffichee) return;
+  cleAffichee = cle;
 
   if (!tour) {
-    remplir(zone, el('div', { class: 'attente' },
-      el('h2', {}, partie.statut === 'lobby' ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
-      el('p', { class: 'discret' }, `${etat.nb_viewers} viewers connectés`)));
+    remplir(zone,
+      el('div', { class: 'attente' },
+        el('h2', {}, partie.phase === 0 ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
+        el('p', { class: 'discret' }, `${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''} connecté${etat.nb_viewers > 1 ? 's' : ''}`)),
+      classements());
     return;
   }
 
   const monChoix = votes.has(tour.id) ? votes.get(tour.id) : null;
   const revele = tour.etape === 'revelee';
-  const media = tour.media && !/^audio/i.test(tour.type ?? '') ? elementMedia(tour.type, tour.media, { controles: false }) : null;
-
   let statut;
-  if (revele) {
+  if (tour.phase === 0) {
+    statut = el('p', { class: 'statut' }, revele ? 'Question de départage entre joueurs' : 'Question de départage : seuls les joueurs répondent');
+  } else if (revele) {
     const juste = monChoix === tour.bonne_index;
-    statut = monChoix === null
-      ? el('p', { class: 'statut' }, 'Pas de réponse cette fois.')
-      : el('p', { class: `statut ${juste ? 'ok' : 'ko'}` }, juste ? `Bonne réponse ! +${tour.points} pt${tour.points > 1 ? 's' : ''}` : 'Raté !');
+    const equipeOk = moi.equipe !== null && moi.equipe !== undefined && tour.equipes_gagnantes?.includes(moi.equipe);
+    statut = el('div', {},
+      el('p', { class: `statut ${monChoix === null ? '' : juste ? 'ok' : 'ko'}` },
+        monChoix === null ? 'Pas de réponse cette fois.' : juste ? 'Bonne réponse !' : 'Raté !'),
+      tour.phase === 2 && moi.equipe_nom ? el('p', { class: 'discret' },
+        equipeOk ? `L'équipe ${moi.equipe_nom} marque des points !` : `L'équipe ${moi.equipe_nom} ne marque pas cette fois.`) : null);
   } else if (ouvert) {
     statut = monChoix === null ? minuteur(tour.ouverte_le, tour.fin_viewers) : el('p', { class: 'statut' }, 'Réponse enregistrée ✓');
   } else {
-    statut = el('p', { class: 'statut' }, monChoix === null ? 'Temps écoulé' : 'Réponse enregistrée ✓ · En attente de la révélation');
+    statut = el('p', { class: 'statut' }, monChoix === null ? 'Temps écoulé' : 'Réponse enregistrée ✓ · réponse bientôt révélée');
   }
 
-  remplir(zone, 
-    el('div', { class: 'meta' }, enteteTour(tour)),
-    media,
+  remplir(zone,
+    el('div', { class: 'meta' }, enteteTour(tour, etat)),
     el('h2', { class: 'question' }, tour.question),
     propositions(tour, {
       choix: monChoix,
@@ -117,6 +147,7 @@ function afficher(force = false) {
       onChoisir: (i) => voter(tour, i),
     }),
     statut,
+    revele ? classements() : null,
   );
 
   // fin du minuteur : réafficher sans attendre de message
@@ -135,17 +166,13 @@ function surEtat(nouvel) {
     location.reload();
     return;
   }
-  // équipe attribuée au lancement : on la récupère (étalé sur 3 s)
-  if (!moi.equipe && nouvel.partie?.statut === 'en_cours' && !surEtat.demandeEquipe) {
-    surEtat.demandeEquipe = true;
-    setTimeout(() => rejoindre('', moi.jeton).then(() => afficher(true)).catch(() => {})
-      .finally(() => { surEtat.demandeEquipe = false; }), Math.random() * 3000);
-  }
-  // points gagnés à la révélation
+  // équipe attribuée au début de la Phase 2
+  if ((moi.equipe === null || moi.equipe === undefined) && nouvel.partie?.phase === 2) demanderMaj(4000);
+  // score et rang mis à jour après chaque révélation où j'ai voté
   const t = nouvel.tour;
-  if (t?.etape === 'revelee' && !comptes.has(t.id)) {
-    comptes.add(t.id);
-    if (votes.get(t.id) === t.bonne_index) moi.score += t.points;
+  if (t?.etape === 'revelee' && t.phase !== 0 && !majApresRevelation.has(t.id)) {
+    majApresRevelation.add(t.id);
+    if (votes.has(t.id)) demanderMaj(5000);
   }
   afficherBandeau();
   afficher();
@@ -160,8 +187,7 @@ async function demarrer() {
     try {
       await sync.rafraichir();
       await rejoindre('', jeton);
-      // une question déjà révélée au chargement est déjà dans le score serveur
-      if (etat?.tour?.etape === 'revelee') comptes.add(etat.tour.id);
+      if (etat?.tour?.etape === 'revelee') majApresRevelation.add(etat.tour.id);
       afficher(true);
       return;
     } catch {
