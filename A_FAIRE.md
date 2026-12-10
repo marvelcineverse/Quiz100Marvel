@@ -10,6 +10,14 @@
    - Phase 2 : classement des équipes de viewers (pour juger si son équipe est fiable avant d'utiliser un bonus).
    - Pas de top viewers côté joueur (écran de téléphone trop chargé).
 
+## Page « Comment jouer » pour les viewers
+
+- Page explicative accessible depuis l'accueil et l'écran viewer.
+- Fonctionnement du jeu : les 2 phases, les 10 s pour répondre, les points (1 en Phase 1, 2 en Phase 2),
+  l'équipe du joueur soutenu, le bonus des joueurs (avis de l'équipe), les classements.
+- Bien signaler : **un clic sur une proposition valide la réponse tout de suite, sans retour en arrière.**
+  À rappeler aussi brièvement sur l'écran de question (ex. « Ta première réponse est définitive »).
+
 ## Autres pistes
 
 - Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
