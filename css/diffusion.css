@@ -12,7 +12,7 @@ body.page-diffusion { overflow: hidden; background: #000; }
 .d-meta { flex: 1; text-align: center; font-size: 32px; letter-spacing: .06em; text-transform: uppercase; color: var(--texte-2); }
 .d-viewers { font-size: 28px; color: var(--texte-2); min-width: 220px; text-align: right; }
 
-.d-centre { display: flex; align-items: center; justify-content: center; min-height: 0; padding: 30px 0; }
+.d-centre { display: flex; align-items: safe center; justify-content: center; min-height: 0; padding: 30px 0; overflow: hidden; }
 
 /* Accueil */
 .d-accueil { text-align: center; }
@@ -115,3 +115,11 @@ audio.cache { display: none; }
 .d-podium-bas { display: flex; gap: 60px; font-size: 30px; color: var(--texte-2); }
 .d-joueur .puce.bonus { color: var(--violet); font-weight: 700; }
 .page-diffusion .justification { font-size: 28px; margin-top: 24px; padding: 16px 22px; border-left-width: 8px; }
+
+/* Écran viewers : 10 lignes doivent tenir dans la zone centrale (~740 px) */
+.d-viewers-ecran h2 { font-size: 56px; margin: 0 0 14px; line-height: 1; }
+.d-top { gap: 6px; }
+.d-top li { font-size: 28px; padding: 4px 18px; border-radius: 10px; }
+.d-top .d-rang-petit { font-size: 34px; }
+.d-equipes { gap: 12px; }
+.d-equipe-carte { font-size: 36px; padding: 12px 24px; }

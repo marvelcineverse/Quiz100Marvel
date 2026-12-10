@@ -7,6 +7,7 @@ import {
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
+const pts = (n) => `${n} pt${n > 1 ? 's' : ''}`;
 let etat = null;
 let cleCentre = null;
 let attenteFin = null;
@@ -71,7 +72,7 @@ function ecranClassement() {
       el('span', { class: 'd-rang' }, String(rang + 1)),
       el('span', { class: 'd-nom' }, j.nom),
       el('span', { class: 'd-barre' }, el('span', { style: `width:${(j.score / max) * 100}%` })),
-      el('span', { class: 'd-pts' }, `${j.score} pts`),
+      el('span', { class: 'd-pts' }, `${pts(j.score)}`),
       el('span', { class: 'd-equipe' }, formatTemps(j.temps_ms)))));
 }
 
@@ -85,7 +86,7 @@ function ecranViewers() {
         el('span', { class: 'd-rang-petit' }, String(i + 1)),
         el('span', { class: 'd-nom' }, v.pseudo),
         v.equipe !== null ? el('span', { class: 'pastille-couleur', style: `background:${couleurEquipe(etat, v.equipe)}` }) : null,
-        el('b', {}, `${v.score} pts`))))
+        el('b', {}, `${pts(v.score)}`))))
         : el('p', { class: 'd-legende' }, 'Pas encore de points')),
     equipes.length ? el('section', {},
       el('h2', {}, 'Équipes'),
@@ -93,7 +94,7 @@ function ecranViewers() {
         el('span', { class: 'd-rang-petit' }, String(i + 1)),
         el('span', { class: 'd-nom' }, e.nom),
         el('span', { class: 'd-membres' }, `${e.membres} membre${e.membres > 1 ? 's' : ''}`),
-        el('b', {}, `${e.score} pts`))))) : null);
+        el('b', {}, `${pts(e.score)}`))))) : null);
 }
 
 function ecranPodium() {
@@ -111,8 +112,8 @@ function ecranPodium() {
       el('div', { class: 'd-vainqueur-nom', style: `--c:${couleurJoueur(etat, premier.id)}` }, premier.nom)) : null,
     el('div', { class: 'd-marches' }, marche(joueurs[1], 2), marche(joueurs[0], 1), marche(joueurs[2], 3)),
     el('div', { class: 'd-podium-bas' },
-      joueurs[3] ? el('span', {}, `4e : ${joueurs[3].nom} · ${joueurs[3].score} pts`) : null,
-      viewer?.score > 0 ? el('span', {}, `Meilleur viewer : ${viewer.pseudo} · ${viewer.score} pts`) : null,
+      joueurs[3] ? el('span', {}, `4e : ${joueurs[3].nom} · ${pts(joueurs[3].score)}`) : null,
+      viewer?.score > 0 ? el('span', {}, `Meilleur viewer : ${viewer.pseudo} · ${pts(viewer.score)}`) : null,
       etat.partie.phase === 2 && equipe?.score > 0 ? el('span', { style: `color:${couleurEquipe(etat, equipe.numero)}` }, `Équipe gagnante : ${equipe.nom}`) : null));
 }
 
