@@ -52,7 +52,9 @@ create table public.quiz_parties (
   tour_courant    bigint,
   tour_p2         integer not null default 0,       -- tours de Phase 2 déjà joués
   nb_tours_p2     integer not null default 28,
-  afficher_themes boolean not null default true,    -- noms des thèmes sur la grille diffusée
+  afficher_themes boolean not null default true,    -- inutilisé (thèmes visibles seulement pendant la mémorisation)
+  duree_memo      integer not null default 30,      -- mémorisation de la grille (s)
+  memo_fin        timestamptz,                      -- fin de la mémorisation en cours
   duree_viewers   integer not null default 10,
   pts_p1          integer not null default 1,
   pts_p2          integer not null default 2,
@@ -250,7 +252,8 @@ begin
     'maintenant', clock_timestamp(),
     'partie', jsonb_build_object('id', p.id, 'phase', p.phase, 'ecran', p.ecran,
       'duree_viewers', p.duree_viewers, 'tour_p2', p.tour_p2, 'nb_tours_p2', p.nb_tours_p2,
-      'afficher_themes', p.afficher_themes, 'nb_bonus', p.nb_bonus),
+      'nb_bonus', p.nb_bonus, 'duree_memo', p.duree_memo,
+      'memo_fin', case when p.phase = 2 and p.memo_fin > clock_timestamp() then p.memo_fin end),
     'joueurs', coalesce((
       select jsonb_agg(jsonb_build_object('id', o.id, 'nom', o.nom, 'ordre', o.ordre, 'score', o.score,
                                           'temps_ms', o.temps_ms, 'rang', o.rang_effectif,
@@ -276,18 +279,23 @@ begin
     'themes', coalesce((
       select jsonb_agg(jsonb_build_object('theme', theme, 'joueur_id', joueur_id) order by theme)
       from quiz_themes where partie_id = p.id), '[]'::jsonb),
+    -- Grille publique : le thème d'une case n'est envoyé que pendant la mémorisation
+    -- ou une fois la case jouée (sinon tout le monde verrait la grille).
     'grille', coalesce((
       select jsonb_agg(jsonb_build_object(
         'position', c.position,
-        'neutre', c.theme is null,
-        'theme', case when p.afficher_themes then c.theme end,
-        'proprietaire', th.joueur_id,
+        'masquee', not vis.v,
+        'neutre', case when vis.v then c.theme is null end,
+        'theme', case when vis.v then c.theme end,
+        'proprietaire', case when vis.v then th.joueur_id end,
         'jouee', c.tour_id is not null,
         'marque_par', (select jsonb_agg(r.joueur_id) from quiz_reponses_joueurs r
                        join quiz_tours tt on tt.id = r.tour_id
                        where r.tour_id = c.tour_id and r.points > 0 and tt.etape = 'revelee'))
         order by c.position)
       from quiz_cases c left join quiz_themes th on th.partie_id = c.partie_id and th.theme = c.theme
+      cross join lateral (select c.tour_id is not null
+                                 or (p.phase = 2 and coalesce(p.memo_fin > clock_timestamp(), false)) as v) vis
       where c.partie_id = p.id), '[]'::jsonb),
     'tour', null);
 
@@ -515,8 +523,10 @@ begin
     'questions_jouees', coalesce((select jsonb_agg(distinct question_id) from quiz_tours
                                   where partie_id = v_partie and question_id is not null), '[]'::jsonb),
     'grille_admin', coalesce((select jsonb_agg(jsonb_build_object('position', c.position, 'theme', c.theme,
+                                  'neutre', c.theme is null, 'proprietaire', th.joueur_id,
                                   'question_id', c.question_id, 'jouee', c.tour_id is not null) order by c.position)
-                              from quiz_cases c where c.partie_id = v_partie), '[]'::jsonb));
+                              from quiz_cases c left join quiz_themes th on th.partie_id = c.partie_id and th.theme = c.theme
+                              where c.partie_id = v_partie), '[]'::jsonb));
 
   if v_t.id is not null then
     select * into v_q from quiz_questions where id = v_t.question_id;
@@ -570,7 +580,7 @@ begin
 end;
 $$;
 
--- Réglages : {duree_viewers, afficher_themes, nb_tours_p2, pts_*}
+-- Réglages : {duree_viewers, duree_memo, nb_tours_p2, pts_*, nb_bonus, mode_test}
 create function public.quiz_admin_reglages(p_code text, p_reglages jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -582,7 +592,8 @@ begin
   if not found then raise exception 'Aucune partie'; end if;
   v_p := jsonb_populate_record(v_p, p_reglages - array['id','code','phase','terminee','ecran','tour_courant','tour_p2','version','cree_le']);
   if v_p.duree_viewers not between 3 and 120 then raise exception 'Minuteur viewers entre 3 et 120 s'; end if;
-  update quiz_parties set duree_viewers = v_p.duree_viewers, afficher_themes = v_p.afficher_themes,
+  if v_p.duree_memo not between 3 and 300 then raise exception 'Mémorisation entre 3 et 300 s'; end if;
+  update quiz_parties set duree_viewers = v_p.duree_viewers, duree_memo = v_p.duree_memo,
     nb_tours_p2 = v_p.nb_tours_p2, pts_p1 = v_p.pts_p1, pts_p2 = v_p.pts_p2, pts_vol = v_p.pts_vol,
     pts_droit = v_p.pts_droit, pts_viewer_p1 = v_p.pts_viewer_p1, pts_viewer_p2 = v_p.pts_viewer_p2,
     pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), mode_test = v_p.mode_test
@@ -715,7 +726,7 @@ begin
   select distinct v_partie, theme from tirage where theme is not null
   on conflict do nothing;
 
-  perform quiz_diffuser(v_partie, false);
+  perform quiz_diffuser(v_partie, true);
   return quiz_admin_etat(p_code);
 end;
 $$;
@@ -735,7 +746,7 @@ begin
   end if;
   update quiz_themes set joueur_id = p_joueur where partie_id = v_partie and theme = p_theme;
   if not found then raise exception 'Thème inconnu : tire d''abord la grille'; end if;
-  perform quiz_diffuser(v_partie, false);
+  perform quiz_diffuser(v_partie, true);
   return quiz_admin_etat(p_code);
 end;
 $$;
@@ -765,6 +776,31 @@ begin
   update quiz_joueurs j set rang = o.rang_effectif from quiz_joueurs_ordonnes(v_partie) o where j.id = o.id;
 
   update quiz_parties set phase = 2, tour_p2 = 0, ecran = 'grille', tour_courant = null where id = v_partie;
+  perform quiz_diffuser(v_partie, true);
+  return quiz_admin_etat(p_code);
+end;
+$$;
+
+-- Mémorisation : la vraie grille est montrée à tous pendant duree_memo secondes (p_arreter : y mettre fin)
+create function public.quiz_admin_memoriser(p_code text, p_arreter boolean default false)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_partie uuid := quiz_partie_active();
+  v_p      quiz_parties;
+begin
+  perform quiz_verifier_admin(p_code);
+  select * into v_p from quiz_parties where id = v_partie;
+  if v_p.phase <> 2 then raise exception 'Démarre d''abord la Phase 2'; end if;
+  if p_arreter then
+    update quiz_parties set memo_fin = null where id = v_partie;
+  else
+    if exists (select 1 from quiz_tours where id = v_p.tour_courant and etape <> 'revelee') then
+      raise exception 'Révèle ou annule d''abord la question en cours';
+    end if;
+    update quiz_parties set memo_fin = clock_timestamp() + make_interval(secs => duree_memo),
+      ecran = 'grille', tour_courant = null
+    where id = v_partie;
+  end if;
   perform quiz_diffuser(v_partie, true);
   return quiz_admin_etat(p_code);
 end;
@@ -867,6 +903,7 @@ begin
   perform quiz_verifier_admin(p_code);
   v_p := quiz_verifier_lancement(v_partie);
   if v_p.phase <> 2 then raise exception 'Démarre d''abord la Phase 2'; end if;
+  if v_p.memo_fin > clock_timestamp() then raise exception 'Mémorisation en cours : attends la fin ou arrête-la'; end if;
   select * into v_c from quiz_cases where partie_id = v_partie and position = p_position;
   if not found then raise exception 'Case inconnue'; end if;
   if v_c.tour_id is not null then raise exception 'Case déjà jouée'; end if;

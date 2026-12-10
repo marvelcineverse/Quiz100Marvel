@@ -2,7 +2,7 @@
 import { rpc, configOk } from './supa.js';
 import {
   el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES, justification, rappelDefinitif, couleurEquipe,
-  couleurJoueur, nomJoueur, formatTemps, grille, classement, scoreEquipe,
+  couleurJoueur, nomJoueur, formatTemps, grille, classement, scoreEquipe, memoActive, listeThemes, signatureThemes,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -13,6 +13,7 @@ let etat = null;
 const reponses = new Map(); // tour_id -> choix
 let envoiEnCours = false;
 let cleAffichee = null;
+let finMemo = null;         // réaffichage à la fin de la mémorisation de la grille
 const aides = new Map();    // tour_id -> { pret, data } : avis de l'équipe (bonus)
 
 async function chargerMoi(jeton) {
@@ -158,8 +159,10 @@ function afficher(force = false) {
 
   const tour = etat.tour;
   const cle = tour
-    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}-${p?.ecran}-${moiEtat.bonus_restants}-${aides.get(tour.id)?.pret}`
-    : `attente-${p?.phase}-${p?.ecran}-${p?.tour_p2}-${etat.version}`;
+    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}-${p?.ecran}-${moiEtat.bonus_restants}-${aides.get(tour.id)?.pret}-${signatureThemes(etat)}`
+    : `attente-${p?.phase}-${p?.ecran}-${p?.tour_p2}-${etat.version}-${memoActive(etat)}`;
+  clearTimeout(finMemo);
+  if (memoActive(etat)) finMemo = setTimeout(() => afficher(), Date.parse(p.memo_fin) - maintenant() + 50);
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
 
@@ -204,6 +207,7 @@ function afficher(force = false) {
     statut,
     justification(tour),
     revele ? classements() : null,
+    revele && p.phase === 1 ? listeThemes(etat) : null, // préparation de la Phase 2
     blocBonus(tour, moiEtat, ouvert),
     // Phase 2 : après la révélation, la grille et le prochain joueur
     revele && tour.phase === 2 ? attente() : null,
@@ -238,10 +242,20 @@ function attente() {
   }
   if (p.phase === 1) {
     return el('div', { class: 'attente' }, el('h2', {}, 'Prochaine question dans un instant…'),
-      el('p', { class: 'discret' }, 'Garde cette page ouverte.'));
+      el('p', { class: 'discret' }, 'Garde cette page ouverte.'),
+      listeThemes(etat));
   }
   // Phase 2 : grille et joueur du tour
   const mesThemes = (etat.themes ?? []).filter(t => t.joueur_id === moi.id).map(t => t.theme);
+  if (memoActive(etat)) {
+    return el('div', { class: 'attente attente-grille memo' },
+      el('h2', {}, 'Mémorise la grille !'),
+      el('p', { class: 'discret' }, 'Ensuite, les cases redeviennent grises : retiens où sont tes thèmes et ceux des autres.'),
+      minuteur(new Date(Date.parse(p.memo_fin) - p.duree_memo * 1000).toISOString(), p.memo_fin),
+      mesThemes.length ? el('p', { class: 'discret' }, `Tes thèmes : ${mesThemes.join(' · ')}`) : null,
+      grille(etat),
+      listeThemes(etat, 'Thèmes des joueurs'));
+  }
   const aMoi = etat.joueur_du_tour === moi.id;
   const fini = p.tour_p2 >= p.nb_tours_p2;
   return el('div', { class: 'attente attente-grille' },
@@ -249,6 +263,7 @@ function attente() {
     !fini ? el('p', { class: 'discret' }, `Tour ${p.tour_p2 + 1} / ${p.nb_tours_p2}${aMoi ? ' · annonce ta case à voix haute' : ''}`) : null,
     mesThemes.length ? el('p', { class: 'discret' }, `Tes thèmes : ${mesThemes.join(' · ')}`) : null,
     grille(etat),
+    listeThemes(etat, 'Thèmes des joueurs'),
   );
 }
 

@@ -30,19 +30,29 @@ export function formatTemps(ms) {
 // Joueurs triés par classement (points, puis temps cumulé)
 export const classement = (joueurs) => [...(joueurs ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
 
-// Grille 6x6. options : { onCase(position), selection, admin (grille_admin pour les thèmes) }
+// Mémorisation de la grille en cours (Phase 2) : thèmes visibles par tous jusqu'à memo_fin
+export const memoActive = (etat) => !!etat?.partie?.memo_fin && maintenant() < Date.parse(etat.partie.memo_fin);
+export const COULEUR_MASQUEE = '#4a4f66';
+
+// Grille 6x6. options : { onCase(position), selection, themesAdmin (grille_admin : l'admin voit tout) }
+// Hors mémorisation, une case non jouée est grise et sans thème (le serveur ne l'envoie pas).
 export function grille(etat, { onCase = null, selection = null, themesAdmin = null } = {}) {
-  const cases = etat?.grille ?? [];
+  const memo = memoActive(etat);
+  const cases = (etat?.grille ?? []).map(c => {
+    const a = themesAdmin?.find(x => x.position === c.position);
+    if (a) return { ...c, masquee: false, neutre: a.neutre, theme: a.theme, proprietaire: a.proprietaire };
+    return c.masquee || (!c.jouee && !memo) ? { ...c, masquee: true, theme: null, neutre: false } : c;
+  });
   const t = etat?.tour;
   return el('div', { class: 'grille' },
     el('span', {}), COLONNES.map(c => el('span', { class: 'grille-entete' }, c)),
     [0, 1, 2, 3, 4, 5].map(l => [
       el('span', { class: 'grille-entete' }, String(l + 1)),
       cases.slice(l * 6, l * 6 + 6).map(c => {
-        const couleur = c.neutre ? COULEUR_NEUTRE : couleurJoueur(etat, c.proprietaire);
-        const theme = themesAdmin ? themesAdmin.find(x => x.position === c.position)?.theme : c.theme;
+        const couleur = c.masquee ? COULEUR_MASQUEE : c.neutre ? COULEUR_NEUTRE : couleurJoueur(etat, c.proprietaire);
+        const theme = c.theme;
         const enCours = t && t.case_position === c.position && t.etape !== 'revelee';
-        const classes = ['case', c.jouee ? 'jouee' : '', enCours ? 'en-cours' : '', selection === c.position ? 'selection' : ''];
+        const classes = ['case', c.masquee ? 'masquee' : '', c.jouee ? 'jouee' : '', enCours ? 'en-cours' : '', selection === c.position ? 'selection' : ''];
         return el(onCase && !c.jouee ? 'button' : 'div', {
           class: classes.join(' '),
           style: `--c:${couleur}`,
@@ -165,6 +175,17 @@ export function propositions(tour, { choix = null, bonne = null, actif = false, 
 export function justification(tour) {
   if (tour.etape !== 'revelee' || !tour.justification) return null;
   return el('p', { class: 'justification' }, el('b', {}, 'Le saviez-vous ? '), tour.justification);
+}
+
+export const signatureThemes = (etat) => (etat?.themes ?? []).map(t => `${t.theme}:${t.joueur_id ?? ''}`).join('|');
+
+// Liste des thèmes de la Phase 2 (préparation) : thème et joueur attribué, sans leur place sur la grille
+export function listeThemes(etat, titre = 'Thèmes de la Phase 2') {
+  const themes = etat?.themes ?? [];
+  if (!themes.length) return null;
+  return el('section', { class: 'liste-themes' }, el('h3', {}, titre),
+    el('ul', {}, themes.map(t => el('li', { style: `--c:${t.joueur_id ? couleurJoueur(etat, t.joueur_id) : COULEUR_MASQUEE}` },
+      el('span', {}, t.theme), t.joueur_id ? el('b', {}, nomJoueur(etat, t.joueur_id)) : null))));
 }
 
 // Rappel : un clic sur une proposition est définitif

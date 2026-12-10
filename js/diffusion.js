@@ -3,7 +3,7 @@
 import { configOk } from './supa.js';
 import {
   el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES,
-  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe, justification, scoreEquipe,
+  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe, justification, scoreEquipe, memoActive,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -121,16 +121,19 @@ function ecranGrille() {
   const p = etat.partie;
   const fini = p.tour_p2 >= p.nb_tours_p2;
   const t = etat.tour;
+  const memo = memoActive(etat);
+  const prep = p.phase < 2; // préparation : grille grise, thèmes listés sans leur place
+  const titre = prep ? 'La grille' : memo ? 'Mémorisez la grille !' : fini ? 'Fin de la grille' : 'Au tour de';
   return el('div', { class: 'd-grille' },
     el('div', { class: 'd-grille-info' },
-      el('h2', {}, fini ? 'Fin de la grille' : `Au tour de`),
-      !fini ? el('div', { class: 'd-actif', style: `--c:${couleurJoueur(etat, etat.joueur_du_tour)}` }, nomJoueur(etat, etat.joueur_du_tour)) : null,
-      !fini ? el('p', { class: 'd-legende' }, `Tour ${p.tour_p2 + (t && t.etape === 'revelee' ? 0 : 1)} / ${p.nb_tours_p2}`) : null,
+      el('h2', {}, titre),
+      memo ? minuteur(new Date(Date.parse(p.memo_fin) - p.duree_memo * 1000).toISOString(), p.memo_fin) : null,
+      !fini && !prep && !memo ? el('div', { class: 'd-actif', style: `--c:${couleurJoueur(etat, etat.joueur_du_tour)}` }, nomJoueur(etat, etat.joueur_du_tour)) : null,
+      !fini && !prep && !memo ? el('p', { class: 'd-legende' }, `Tour ${p.tour_p2 + (t && t.etape === 'revelee' ? 0 : 1)} / ${p.nb_tours_p2}`) : null,
       el('div', { class: 'd-legende-themes' },
-        (etat.themes ?? []).length && p.afficher_themes
-          ? etat.joueurs.map(j => el('div', { style: `--c:${couleurJoueur(etat, j.id)}` },
-            el('b', {}, j.nom), ' ', (etat.themes ?? []).filter(x => x.joueur_id === j.id).map(x => x.theme).join(' · ')))
-          : etat.joueurs.map(j => el('div', { style: `--c:${couleurJoueur(etat, j.id)}` }, el('b', {}, j.nom))),
+        etat.joueurs.map(j => el('div', { style: `--c:${couleurJoueur(etat, j.id)}` },
+          el('b', {}, j.nom), ' ', (etat.themes ?? []).filter(x => x.joueur_id === j.id).map(x => x.theme).join(' · '))),
+        prep ? (etat.themes ?? []).filter(x => !x.joueur_id).map(x => el('div', { style: 'opacity:.8;--c:#4a4f66' }, x.theme)) : null,
         el('div', { style: 'opacity:.8;--c:#8a8fa8' }, el('b', {}, 'Neutre')))),
     grille(etat));
 }
@@ -160,7 +163,7 @@ function afficher() {
   const ouvertViewers = tour && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
   const cle = !etat?.partie ? 'vide'
     : ecran === 'question' ? `q-${tour.id}-${tour.etape}-${ouvertViewers}`
-      : ecran === 'accueil' ? 'accueil' : `${ecran}-${etat.version}`;
+      : ecran === 'accueil' ? 'accueil' : `${ecran}-${etat.version}-${memoActive(etat)}`;
   if (cle === cleCentre) return;
   cleCentre = cle;
 
@@ -170,6 +173,7 @@ function afficher() {
 
   clearTimeout(attenteFin);
   if (ecran === 'question' && ouvertViewers) attenteFin = setTimeout(afficher, Date.parse(tour.fin_viewers) - maintenant() + 50);
+  else if (memoActive(etat)) attenteFin = setTimeout(afficher, Date.parse(etat.partie.memo_fin) - maintenant() + 50);
 }
 
 if (configOk) {

@@ -123,3 +123,5 @@ audio.cache { display: none; }
 .d-top .d-rang-petit { font-size: 34px; }
 .d-equipes { gap: 12px; }
 .d-equipe-carte { font-size: 36px; padding: 12px 24px; }
+.d-grille-info .minuteur { height: 44px; border-radius: 22px; margin-top: 24px; }
+.d-grille-info .minuteur b { font-size: 26px; line-height: 44px; }

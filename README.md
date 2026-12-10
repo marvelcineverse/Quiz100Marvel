@@ -60,7 +60,12 @@ Joueurs sans limite, viewers 10 s. Révélation automatique quand tous les joueu
    automatiquement devant les autres joueurs du départage).
 2. *Tirer la grille* : 3 questions sur 4 par thème + 12 neutres sur 14, placées au hasard (36 cases).
 3. Thèmes choisis à l'oral (ordre 1-2-3-4-1-2-3-4) : les attribuer dans les menus (2 par joueur).
+   Pendant la préparation, joueurs et viewers voient la liste des thèmes (et à qui ils sont), jamais leur place :
+   la grille publique (joueurs, viewers, diffusion) reste grise, le serveur n'envoie pas les thèmes des cases.
 4. *Démarrer la Phase 2* : ordre et thèmes figés.
+5. *Lancer la mémorisation* : tout le monde voit la vraie grille pendant la durée réglée (30 s par défaut,
+   Réglages), avec un compte à rebours, puis elle redevient grise. Une case jouée affiche ensuite son thème.
+   *Remontrer la grille* relance une mémorisation entre deux tours.
 
 **Phase 2** (28 tours, 7 par joueur) : le joueur annonce une case, l'admin la clique, voit la question,
 puis *Lancer*. Case neutre ou de son thème : +2 si juste. Case d'un adversaire = **vol** : voleur et

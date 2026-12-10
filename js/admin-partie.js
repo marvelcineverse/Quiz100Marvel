@@ -2,7 +2,7 @@
 import { rpc } from './supa.js';
 import {
   el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES,
-  couleurJoueur, couleurEquipe, scoreEquipe, nomJoueur, nomCase, formatTemps, classement, grille,
+  couleurJoueur, couleurEquipe, scoreEquipe, nomJoueur, nomCase, formatTemps, classement, grille, memoActive,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -13,6 +13,7 @@ let sync = null;
 let suivi = null;
 let cleTour = null;
 let caseChoisie = null;
+let finMemoAdmin = null;
 const revelationsAuto = new Set();
 
 function toast(msg, erreur = false) {
@@ -369,6 +370,24 @@ function afficherP2() {
     ? `Phase 2 · ${p.tour_p2} tours joués (fin prévue)`
     : `Phase 2 · Tour ${p.tour_p2 + 1} / ${p.nb_tours_p2} · Au tour de ${nomJoueur(etat, etat.joueur_du_tour)}`;
 
+  // Mémorisation : la vraie grille est montrée aux joueurs, viewers et à la diffusion, puis redevient grise
+  const memo = memoActive(etat);
+  const aucunTour = p.tour_p2 === 0 && !etat.tour;
+  remplir($('#p2-memo'), memo
+    ? el('div', { class: 'boutons' },
+      el('b', {}, '🧠 Mémorisation en cours'),
+      minuteur(new Date(Date.parse(p.memo_fin) - p.duree_memo * 1000).toISOString(), p.memo_fin),
+      el('button', { class: 'btn btn-discret btn-petit', onclick: (e) => action('quiz_admin_memoriser', { p_arreter: true }, e.target) }, 'Arrêter'))
+    : el('div', { class: 'boutons' },
+      el('button', {
+        class: `btn ${aucunTour ? 'btn-principal' : 'btn-discret btn-petit'}`, disabled: tourEnCours(),
+        onclick: (e) => (aucunTour || confirm('Remontrer la grille à tout le monde ?'))
+          && action('quiz_admin_memoriser', { p_arreter: false }, e.target),
+      }, `🧠 ${aucunTour ? 'Lancer la mémorisation' : 'Remontrer la grille'} (${p.duree_memo} s)`),
+      aucunTour ? el('span', { class: 'discret' }, 'Les joueurs voient la vraie grille pendant ce temps, puis elle redevient grise.') : null));
+  clearTimeout(finMemoAdmin);
+  if (memo) finMemoAdmin = setTimeout(afficherP2, Date.parse(p.memo_fin) - maintenant() + 50);
+
   if (caseChoisie !== null && etat.grille.find(c => c.position === caseChoisie)?.jouee) caseChoisie = null;
   remplir($('#p2-grille'), grille(etat, {
     themesAdmin: etat.grille_admin,
@@ -383,7 +402,7 @@ function afficherP2() {
     return;
   }
   const ca = etat.grille_admin.find(c => c.position === caseChoisie);
-  const cp = etat.grille.find(c => c.position === caseChoisie);
+  const cp = ca; // l'admin voit les thèmes même hors mémorisation
   const actif = etat.joueur_du_tour;
   const vol = !cp.neutre && cp.proprietaire && cp.proprietaire !== actif;
   const info = cp.neutre ? 'Case neutre'
@@ -395,7 +414,7 @@ function afficherP2() {
     ficheQuestion(qParId(ca.question_id)),
     el('div', { class: 'boutons' },
       el('button', {
-        class: 'btn btn-principal btn-grand', disabled: tourEnCours(),
+        class: 'btn btn-principal btn-grand', disabled: tourEnCours() || memo,
         onclick: (e) => action('quiz_admin_lancer_case', { p_position: caseChoisie }, e.target).then(r => { if (r) caseChoisie = null; }),
       }, 'Lancer'),
       el('button', {

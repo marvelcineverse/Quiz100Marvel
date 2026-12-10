@@ -148,7 +148,7 @@
               <label>Pts viewer Phase 1 <input name="pts_viewer_p1" type="number" min="0"></label>
               <label>Pts viewer Phase 2 <input name="pts_viewer_p2" type="number" min="0"></label>
               <label>Bonus par joueur (partie entière) <input name="nb_bonus" type="number" min="0" max="20"></label>
-              <label class="case"><input name="afficher_themes" type="checkbox"> Noms des thèmes sur la grille diffusée</label>
+              <label>Mémorisation de la grille (s) <input name="duree_memo" type="number" min="3" max="300"></label>
               <label class="case"><input name="mode_test" type="checkbox"> Mode test (réponses aléatoires, viewers fictifs) : à décocher pour le live</label>
               <label class="case"><input id="auto-reveler" type="checkbox" checked> Révélation automatique</label>
               <button class="btn btn-secondaire">Enregistrer</button>
@@ -216,6 +216,7 @@
               <h2 id="p2-titre">Phase 2</h2>
               <button id="btn-departage-2" class="btn btn-discret btn-petit">Question de départage…</button>
             </div>
+            <div id="p2-memo" class="memo-admin"></div>
             <div class="grille-2">
               <div id="p2-grille"></div>
               <div id="p2-apercu"></div>

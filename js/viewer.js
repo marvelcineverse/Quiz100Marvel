@@ -1,6 +1,6 @@
 // Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, scoreEquipe, justification, rappelDefinitif } from './jeu.js';
+import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, scoreEquipe, justification, rappelDefinitif, grille, memoActive, listeThemes, signatureThemes } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
@@ -104,15 +104,30 @@ function afficher(force = false) {
   }
 
   const ouvert = tour && tour.phase !== 0 && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
-  const cle = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}-${moi.score}-${partie.ecran}` : `attente-${partie.phase}-${etat.version}`;
+  const memo = memoActive(etat);
+  const cle = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}-${moi.score}-${partie.ecran}-${signatureThemes(etat)}` : `attente-${partie.phase}-${etat.version}-${memo}`;
+  clearTimeout(attenteFin);
+  if (memo) attenteFin = setTimeout(() => afficher(), Date.parse(partie.memo_fin) - maintenant() + 50);
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
+
+  // Phase 2 : mémorisation de la grille, montrée à tous pendant quelques secondes
+  if (!tour && memo) {
+    remplir(zone, el('div', { class: 'attente attente-grille memo' },
+      el('h2', {}, 'Mémorisez la grille !'),
+      el('p', { class: 'discret' }, 'Les joueurs ont quelques secondes pour retenir où sont les thèmes.'),
+      minuteur(new Date(Date.parse(partie.memo_fin) - partie.duree_memo * 1000).toISOString(), partie.memo_fin),
+      grille(etat),
+      listeThemes(etat, 'Thèmes des joueurs')));
+    return;
+  }
 
   if (!tour || partie.ecran === 'podium') {
     remplir(zone,
       el('div', { class: 'attente' },
         el('h2', {}, partie.ecran === 'podium' ? 'Merci d\'avoir joué !' : partie.phase === 0 ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
         el('p', { class: 'discret' }, `${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''} connecté${etat.nb_viewers > 1 ? 's' : ''}`)),
+      partie.phase === 1 && partie.ecran !== 'podium' ? listeThemes(etat) : null,
       classements());
     return;
   }
@@ -145,10 +160,10 @@ function afficher(force = false) {
     statut,
     justification(tour),
     revele ? classements() : null,
+    revele && partie.phase === 1 ? listeThemes(etat) : null, // préparation de la Phase 2
   );
 
   // fin du minuteur : réafficher sans attendre de message
-  clearTimeout(attenteFin);
   if (ouvert) attenteFin = setTimeout(() => afficher(), Date.parse(tour.fin_viewers) - maintenant() + 50);
 }
 

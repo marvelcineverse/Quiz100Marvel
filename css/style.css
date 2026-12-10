@@ -296,3 +296,15 @@ details > summary { cursor: pointer; }
 .regles .avertissement { border-color: var(--orange); }
 .regles .btn { text-align: center; text-decoration: none; padding: 14px; }
 .pied { text-align: center; margin: 8px 0 24px; }
+
+/* Phase 2 : grille masquée hors mémorisation, liste des thèmes */
+.grille .case.masquee { background: color-mix(in srgb, var(--c) 45%, var(--fond-2)); }
+.memo-admin { margin: 4px 0 12px; }
+.memo-admin .boutons { align-items: center; }
+.memo-admin .minuteur { width: 180px; }
+.attente-grille.memo .minuteur { width: min(420px, 100%); }
+.liste-themes { width: 100%; max-width: 640px; margin-top: 14px; text-align: left; }
+.liste-themes h3 { margin: 0 0 6px; font-size: .95rem; color: var(--texte-2); }
+.liste-themes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 6px; }
+.liste-themes li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-left: 4px solid var(--c); background: var(--fond-2); border-radius: 6px; font-size: .9rem; }
+.liste-themes li b { color: var(--c); white-space: nowrap; }
