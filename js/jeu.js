@@ -155,6 +155,15 @@ export function propositions(tour, { choix = null, bonne = null, actif = false, 
   }));
 }
 
+// Justification affichée à la révélation (si la colonne est remplie)
+export function justification(tour) {
+  if (tour.etape !== 'revelee' || !tour.justification) return null;
+  return el('p', { class: 'justification' }, el('b', {}, 'Le saviez-vous ? '), tour.justification);
+}
+
+// Rappel : un clic sur une proposition est définitif
+export const rappelDefinitif = () => el('p', { class: 'rappel' }, 'Attention : ta première réponse est définitive.');
+
 export function enteteTour(tour, etat = null) {
   if (tour.phase === 0) return 'Question de départage';
   if (tour.phase === 1) return `Phase 1 · Question ${tour.numero}`;

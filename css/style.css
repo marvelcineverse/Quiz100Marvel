@@ -283,3 +283,16 @@ details > summary { cursor: pointer; }
 .btn.bonus { justify-self: center; padding: 12px 18px; }
 .aide { background: var(--fond-3); border: 1px solid var(--violet); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
 .aide p { margin: 0; }
+
+/* Justification, rappel */
+.justification { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--fond-3); border-left: 4px solid var(--vert); }
+.rappel { margin: 0; text-align: center; font-size: .85rem; color: var(--orange); }
+
+/* Page « Comment jouer » */
+.regles { max-width: 680px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 4px; }
+.regles .carte { margin-bottom: 10px; }
+.regles .carte p, .regles ul { margin: 0 0 8px; }
+.regles ul { padding-left: 20px; }
+.regles .avertissement { border-color: var(--orange); }
+.regles .btn { text-align: center; text-decoration: none; padding: 14px; }
+.pied { text-align: center; margin: 8px 0 24px; }

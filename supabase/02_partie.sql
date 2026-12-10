@@ -63,6 +63,7 @@ create table public.quiz_parties (
   pts_equipe      integer not null default 2,
   nb_bonus        integer not null default 3,      -- bonus « avis de l'équipe » par joueur
   bonus_phase1    boolean not null default false,  -- bonus utilisables dès la Phase 1
+  mode_test       boolean not null default false,  -- boutons de test (réponses aléatoires, viewers fictifs)
   version         integer not null default 0,
   cree_le         timestamptz not null default now()
 );
@@ -307,6 +308,8 @@ begin
       'bonus', coalesce((select jsonb_agg(joueur_id) from quiz_bonus where tour_id = t.id), '[]'::jsonb)));
     if t.etape = 'revelee' then
       v := jsonb_set(v, '{tour,bonne_index}', to_jsonb(t.bonne_index));
+      v := jsonb_set(v, '{tour,justification}', coalesce(to_jsonb(
+        (select nullif(btrim(q.source), '') from quiz_questions q where q.id = t.question_id)), 'null'::jsonb));
       v := jsonb_set(v, '{tour,gagnant_id}', coalesce(to_jsonb(t.gagnant_id), 'null'::jsonb));
       v := jsonb_set(v, '{tour,reponses}', coalesce((
         select jsonb_agg(jsonb_build_object('joueur_id', joueur_id, 'choix', choix, 'correct', correct,
@@ -590,7 +593,7 @@ begin
   update quiz_parties set duree_viewers = v_p.duree_viewers, afficher_themes = v_p.afficher_themes,
     nb_tours_p2 = v_p.nb_tours_p2, pts_p1 = v_p.pts_p1, pts_p2 = v_p.pts_p2, pts_vol = v_p.pts_vol,
     pts_droit = v_p.pts_droit, pts_viewer_p1 = v_p.pts_viewer_p1, pts_viewer_p2 = v_p.pts_viewer_p2,
-    pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), bonus_phase1 = v_p.bonus_phase1
+    pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), bonus_phase1 = v_p.bonus_phase1, mode_test = v_p.mode_test
   where id = v_partie;
   perform quiz_diffuser(v_partie, false);
   return quiz_admin_etat(p_code);
@@ -1127,6 +1130,76 @@ begin
     'stats', to_jsonb(v_stats),
     'majorite', case when v_max > 0 then (select jsonb_agg(i - 1) from generate_subscripts(v_stats, 1) i where v_stats[i] = v_max) else '[]'::jsonb end,
     'meilleur', case when v_best.pseudo is not null then jsonb_build_object('pseudo', v_best.pseudo, 'choix', v_best.choix) end);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Mode test (case « Mode test » des réglages)
+-- ---------------------------------------------------------------------------
+-- Réponses aléatoires pour les joueurs sollicités et les viewers qui n'ont pas encore répondu
+-- (une chance sur deux de répondre juste, pour des classements variés)
+create function public.quiz_admin_test_reponses(p_code text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_partie uuid := quiz_partie_active();
+  v_p      quiz_parties;
+  v_t      quiz_tours;
+  v_ecoule integer;
+  v_duree  integer;
+begin
+  perform quiz_verifier_admin(p_code);
+  select * into v_p from quiz_parties where id = v_partie;
+  if not coalesce(v_p.mode_test, false) then raise exception 'Active d''abord le mode test dans les réglages'; end if;
+  select * into v_t from quiz_tours where id = v_p.tour_courant for update;
+  if not found or v_t.etape = 'revelee' then raise exception 'Aucune question en cours'; end if;
+  v_ecoule := (extract(epoch from clock_timestamp() - v_t.ouverte_le) * 1000)::int;
+  v_duree := greatest(1, (extract(epoch from v_t.fin_viewers - v_t.ouverte_le) * 1000)::int);
+
+  if v_t.etape = 'question' then
+    insert into quiz_reponses_joueurs (tour_id, joueur_id, choix, temps_ms)
+    select v_t.id, j, case when random() < 0.5 then v_t.bonne_index else floor(random() * 4)::int end,
+           greatest(500, (random() * v_ecoule)::int)
+    from unnest(v_t.sollicites) j
+    on conflict do nothing;
+    update quiz_tours set etape = 'fermee' where id = v_t.id;
+  end if;
+
+  if v_t.phase <> 0 then
+    insert into quiz_reponses_viewers (tour_id, viewer_id, choix, temps_ms)
+    select v_t.id, w.id, case when random() < 0.5 then v_t.bonne_index else floor(random() * 4)::int end,
+           500 + (random() * (least(v_ecoule, v_duree) - 500))::int
+    from quiz_viewers w where w.partie_id = v_partie
+    on conflict do nothing;
+  end if;
+
+  perform quiz_diffuser(v_partie, false);
+  return quiz_admin_etat(p_code);
+end;
+$$;
+
+-- Crée des viewers fictifs (répartis dans les équipes si la Phase 1 a démarré)
+create function public.quiz_admin_test_viewers(p_code text, p_nb integer)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_partie uuid := quiz_partie_active();
+  v_p      quiz_parties;
+  v_debut  integer;
+  v_id     uuid;
+begin
+  perform quiz_verifier_admin(p_code);
+  select * into v_p from quiz_parties where id = v_partie;
+  if not coalesce(v_p.mode_test, false) then raise exception 'Active d''abord le mode test dans les réglages'; end if;
+  if p_nb not between 1 and 500 then raise exception 'Entre 1 et 500 viewers'; end if;
+  select count(*) into v_debut from quiz_viewers where partie_id = v_partie and pseudo like 'Fictif-%';
+  perform pg_advisory_xact_lock(hashtext('quiz_equipes'));
+  for i in 1 .. p_nb loop
+    insert into quiz_viewers (partie_id, pseudo) values (v_partie, 'Fictif-' || (v_debut + i)) returning id into v_id;
+    if v_p.phase >= 1 then
+      update quiz_viewers set equipe = quiz_equipe_libre(v_partie) where id = v_id;
+    end if;
+  end loop;
+  perform quiz_diffuser(v_partie, true);
+  return quiz_admin_etat(p_code);
 end;
 $$;
 

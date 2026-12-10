@@ -2,7 +2,7 @@
 import { rpc } from './supa.js';
 import {
   el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES,
-  couleurJoueur, nomJoueur, nomCase, formatTemps, classement, grille,
+  couleurJoueur, couleurEquipe, nomJoueur, nomCase, formatTemps, classement, grille,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -121,6 +121,37 @@ $('#form-reglages').addEventListener('submit', (e) => {
   }
   action('quiz_admin_reglages', { p_reglages: r }).then(x => x && toast('Réglages enregistrés'));
 });
+
+// ------------------------------------------------------------ viewers
+function afficherViewers() {
+  const top = (etat?.top_viewers ?? []).filter(v => v.score > 0);
+  const equipes = [...(etat?.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
+  const nomEquipe = (n) => etat.equipes?.find(e => e.numero === n)?.nom;
+  remplir($('#v-classements'),
+    el('p', {}, el('b', {}, `${etat?.nb_viewers ?? 0} viewer${etat?.nb_viewers > 1 ? 's' : ''}`)),
+    equipes.length ? el('div', {}, el('h3', {}, 'Équipes'),
+      el('ol', { class: 'liste-joueurs' }, equipes.map(e => el('li', { style: `--c:${couleurEquipe(etat, e.numero)}` },
+        el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)),
+        el('span', { class: 'discret' }, formatTemps(e.temps_ms)),
+        el('b', {}, `${e.score} pt${e.score > 1 ? 's' : ''}`)))))
+      : el('p', { class: 'discret' }, 'Les équipes (une par joueur) sont créées au démarrage de la Phase 1.'),
+    el('h3', {}, 'Top 10'),
+    top.length ? el('ol', { class: 'liste-joueurs' }, top.map(v => el('li', { style: v.equipe !== null ? `--c:${couleurEquipe(etat, v.equipe)}` : '' },
+      el('span', {}, v.pseudo, v.equipe !== null ? el('span', { class: 'discret' }, ` · ${nomEquipe(v.equipe) ?? ''}`) : null),
+      el('span', { class: 'discret' }, formatTemps(v.temps_ms)),
+      el('b', {}, `${v.score} pt${v.score > 1 ? 's' : ''}`))))
+      : el('p', { class: 'discret' }, 'Pas encore de points.'),
+  );
+  const test = !!etat?.reglages?.mode_test;
+  document.querySelectorAll('.mode-test').forEach(x => { x.hidden = !test; });
+  $('#btn-test-reponses').disabled = !tourEnCours();
+}
+
+$('#form-test-viewers').addEventListener('submit', (e) => {
+  e.preventDefault();
+  action('quiz_admin_test_viewers', { p_nb: Number(e.target.nb.value) }, e.submitter).then(x => x && toast('Viewers fictifs créés'));
+});
+$('#btn-test-reponses').addEventListener('click', (e) => action('quiz_admin_test_reponses', {}, e.target));
 
 // ------------------------------------------------------------ question en cours
 function afficherTour() {
@@ -394,6 +425,7 @@ $('#dlg-departage').addEventListener('close', () => {
 // ------------------------------------------------------------ synchro
 function afficherTout() {
   afficherPartie();
+  afficherViewers();
   afficherTour();
   afficherP1();
   afficherPrep();

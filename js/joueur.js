@@ -1,7 +1,7 @@
 // Écran joueur : rejoindre avec le code, répondre quand on est sollicité.
 import { rpc, configOk } from './supa.js';
 import {
-  el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES,
+  el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES, justification, rappelDefinitif, couleurEquipe,
   couleurJoueur, nomJoueur, formatTemps, grille, classement,
 } from './jeu.js';
 
@@ -148,7 +148,8 @@ function afficher(force = false) {
   // bandeau
   $('#moi-nom').textContent = moi.nom;
   $('#moi-score').textContent = moiEtat?.score ?? 0;
-  $('#moi-rang').textContent = moiEtat && p?.phase > 0 ? `${rangTexte(moiEtat.rang, joueurs.length)} · ${formatTemps(moiEtat.temps_ms)}` : '';
+  const place = classement(joueurs).findIndex(j => j.id === moi.id) + 1; // classement (pas l'ordre de passage)
+  $('#moi-rang').textContent = moiEtat && p?.phase > 0 ? `${rangTexte(place, joueurs.length)} · ${formatTemps(moiEtat.temps_ms)}` : '';
   document.body.style.setProperty('--equipe', moiEtat ? couleurJoueur(etat, moi.id) : 'var(--violet)');
 
   if (!moiEtat) {
@@ -170,9 +171,11 @@ function afficher(force = false) {
   }
 
   const sollicite = tour.sollicites.includes(moi.id);
-  const monChoix = reponses.has(tour.id) ? reponses.get(tour.id) : null;
   const revele = tour.etape === 'revelee';
-  const ouvert = sollicite && tour.etape === 'question' && monChoix === null;
+  const repServeur = revele ? tour.reponses?.find(x => x.joueur_id === moi.id)?.choix : undefined;
+  const monChoix = reponses.has(tour.id) ? reponses.get(tour.id) : (repServeur ?? null);
+  const dejaRepondu = monChoix !== null || tour.ont_repondu.includes(moi.id);
+  const ouvert = sollicite && tour.etape === 'question' && !dejaRepondu;
 
   let statut;
   if (revele) {
@@ -184,7 +187,7 @@ function afficher(force = false) {
     else statut = el('p', { class: 'statut ko' }, 'Raté !');
   } else if (!sollicite) {
     statut = el('p', { class: 'statut' }, 'Tu ne réponds pas à cette question.');
-  } else if (monChoix !== null) {
+  } else if (dejaRepondu) {
     const attendus = tour.sollicites.length - tour.ont_repondu.length;
     statut = el('p', { class: 'statut' }, attendus > 0 ? `Réponse envoyée ✓ · en attente de ${attendus} joueur${attendus > 1 ? 's' : ''}` : 'Réponse envoyée ✓');
   } else if (tour.etape === 'fermee') {
@@ -199,11 +202,27 @@ function afficher(force = false) {
     role ? el('p', { class: `role ${sollicite ? 'actif' : ''}` }, role) : null,
     el('h2', { class: 'question' }, tour.question),
     propositions(tour, { choix: monChoix, bonne: revele ? tour.bonne_index : null, actif: ouvert, onChoisir: (i) => repondre(tour, i) }),
+    ouvert ? rappelDefinitif() : null,
     statut,
+    justification(tour),
+    revele ? classements() : null,
     blocBonus(tour, moiEtat, ouvert),
     // Phase 2 : après la révélation, la grille et le prochain joueur
     revele && tour.phase === 2 ? attente() : null,
   );
+}
+
+// Classement des joueurs (et des équipes en Phase 2), affiché après chaque révélation
+function classements() {
+  const joueurs = classement(etat.joueurs);
+  const equipes = etat.partie.phase === 2 ? [...(etat.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms) : [];
+  return el('div', { class: 'classements' },
+    el('section', {}, el('h3', {}, 'Classement'),
+      el('ol', { class: 'liste-classement' }, joueurs.map(j => el('li', { class: j.id === moi.id ? 'moi' : '', style: `--c:${couleurJoueur(etat, j.id)}` },
+        el('span', {}, j.nom), el('span', { class: 'discret' }, formatTemps(j.temps_ms)), el('b', {}, `${j.score} pt${j.score > 1 ? 's' : ''}`))))),
+    equipes.length ? el('section', {}, el('h3', {}, 'Équipes de viewers'),
+      el('ol', { class: 'liste-classement' }, equipes.map(e => el('li', { class: e.joueur_id === moi.id ? 'moi' : '', style: `--c:${couleurEquipe(etat, e.numero)}` },
+        el('span', {}, `Équipe ${e.nom}`, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, `${e.score} pt${e.score > 1 ? 's' : ''}`))))) : null);
 }
 
 function attente() {

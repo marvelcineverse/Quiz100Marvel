@@ -1,6 +1,6 @@
 // Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe } from './jeu.js';
+import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, justification, rappelDefinitif } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
@@ -145,7 +145,9 @@ function afficher(force = false) {
       actif: ouvert && monChoix === null,
       onChoisir: (i) => voter(tour, i),
     }),
+    ouvert && monChoix === null ? rappelDefinitif() : null,
     statut,
+    justification(tour),
     revele ? classements() : null,
   );
 

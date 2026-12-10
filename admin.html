@@ -117,6 +117,14 @@
             <p id="p-joueurs-aide" class="discret"></p>
           </div>
           <div class="carte">
+            <h2>Viewers</h2>
+            <div id="v-classements"></div>
+            <form id="form-test-viewers" class="ligne-form mode-test" hidden>
+              <input name="nb" type="number" min="1" max="500" value="20" class="court" aria-label="Nombre de viewers fictifs">
+              <button class="btn btn-discret btn-petit">Créer des viewers fictifs</button>
+            </form>
+          </div>
+          <div class="carte">
             <h2>Écran de diffusion</h2>
             <div class="boutons" id="p-ecrans">
               <button data-ecran="accueil" class="btn btn-discret btn-petit">Accueil</button>
@@ -143,6 +151,7 @@
               <label>Bonus par joueur <input name="nb_bonus" type="number" min="0" max="20"></label>
               <label class="case"><input name="bonus_phase1" type="checkbox"> Bonus utilisables en Phase 1</label>
               <label class="case"><input name="afficher_themes" type="checkbox"> Noms des thèmes sur la grille diffusée</label>
+              <label class="case"><input name="mode_test" type="checkbox"> Mode test (réponses aléatoires, viewers fictifs) : à décocher pour le live</label>
               <label class="case"><input id="auto-reveler" type="checkbox" checked> Révélation automatique</label>
               <button class="btn btn-secondaire">Enregistrer</button>
             </form>
@@ -159,6 +168,7 @@
             <div id="t-corps"></div>
             <div class="boutons" style="margin-top:14px">
               <button id="btn-cloturer" class="btn btn-principal">Clôturer et révéler</button>
+              <button id="btn-test-reponses" class="btn btn-discret mode-test" hidden>🎲 Réponses aléatoires</button>
               <button id="btn-annuler" class="btn btn-discret">Annuler la question</button>
             </div>
           </div>

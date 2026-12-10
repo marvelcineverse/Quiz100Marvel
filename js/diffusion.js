@@ -3,7 +3,7 @@
 import { configOk } from './supa.js';
 import {
   el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES,
-  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe,
+  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe, justification,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -143,6 +143,7 @@ function ecranQuestion(tour) {
       el('h1', {}, tour.question),
       propositions(tour, { bonne: revele ? tour.bonne_index : null, stats: revele && viewersVotent ? tour.stats_viewers : null }),
       revele && viewersVotent ? el('p', { class: 'd-legende' }, 'Pourcentages : réponses des viewers') : null,
+      justification(tour),
       ouvertViewers && viewersVotent ? minuteur(tour.ouverte_le, tour.fin_viewers) : null,
       !revele && !ouvertViewers && tour.etape === 'fermee' ? el('p', { class: 'd-legende' }, 'Réponses fermées') : null));
 }
