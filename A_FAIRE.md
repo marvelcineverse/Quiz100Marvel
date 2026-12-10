@@ -30,9 +30,11 @@
 - Bouton admin sur la question en cours : « Réponses aléatoires ».
 - Remplit au hasard la réponse des joueurs sollicités et des viewers inscrits qui n'ont pas encore répondu,
   pour tester rapidement une partie entière.
-- Option : créer aussi quelques viewers fictifs pour tester les équipes et le bonus.
-- À protéger pour le live : bouton visible seulement si une case « Mode test » est cochée dans les Réglages
+- Validé : bouton « Créer N viewers fictifs » (ex. 20), répartis dans les équipes comme de vrais viewers,
+  pour tester équipes, classements et bonus. Ils répondent via « Réponses aléatoires ».
+- Validé : boutons visibles seulement si la case « Mode test » est cochée dans les Réglages
   (décochée par défaut), pour éviter un clic par erreur pendant l'émission.
+  « Nouvelle partie » repart de zéro : les viewers fictifs disparaissent avec l'ancienne partie.
 
 ## Autres pistes
 
