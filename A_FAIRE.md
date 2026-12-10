@@ -25,6 +25,15 @@
 - Uniquement si elle est remplie (beaucoup de questions n'en ont pas) : rien ne s'affiche sinon.
 - Jamais avant la révélation (elle peut contenir la réponse).
 
+## Mode test : réponses aléatoires
+
+- Bouton admin sur la question en cours : « Réponses aléatoires ».
+- Remplit au hasard la réponse des joueurs sollicités et des viewers inscrits qui n'ont pas encore répondu,
+  pour tester rapidement une partie entière.
+- Option : créer aussi quelques viewers fictifs pour tester les équipes et le bonus.
+- À protéger pour le live : bouton visible seulement si une case « Mode test » est cochée dans les Réglages
+  (décochée par défaut), pour éviter un clic par erreur pendant l'émission.
+
 ## Autres pistes
 
 - Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
