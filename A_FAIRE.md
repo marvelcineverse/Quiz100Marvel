@@ -1,0 +1,17 @@
+# À faire (validé, pas encore développé)
+
+## Classements
+
+1. **Admin : carte « Viewers »**
+   - Top 10 des viewers (points, temps) et classement des équipes.
+   - Mise à jour à chaque réponse révélée.
+2. **Joueur : classements après chaque réponse révélée**
+   - Sous la question : classement des 4 joueurs (points + temps cumulé).
+   - Phase 2 : classement des équipes de viewers (pour juger si son équipe est fiable avant d'utiliser un bonus).
+   - Pas de top viewers côté joueur (écran de téléphone trop chargé).
+
+## Autres pistes
+
+- Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
+- Bonus : stock séparé par phase ? (aujourd'hui : un seul stock, Phase 2 par défaut, Phase 1 en option)
+- Points d'équipe dès la Phase 1 ? (aujourd'hui : Phase 2 seulement)
