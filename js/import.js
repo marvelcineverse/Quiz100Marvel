@@ -98,7 +98,7 @@ export function lignesDepuisTableau(rows) {
     };
 
     if (!q.id && !q.question) { rapport.vides++; return; }
-    if (normaliserEntete(q.statut) === 'exemple') { rapport.exemples++; return; }
+    if (normaliserEntete(q.statut) === 'exemple' || IDS_EXEMPLES.includes(q.id)) { rapport.exemples++; return; }
     // seules les questions au statut « Validée » sont chargées
     if (normaliserEntete(q.statut) !== 'validee') {
       if (q.question) rapport.nonValidees.push(`${q.id ?? '?'} (${q.statut ?? 'sans statut'})`);
@@ -113,6 +113,9 @@ export function lignesDepuisTableau(rows) {
 
   return rapport;
 }
+
+// Questions d'exemple du tableau, jamais chargées (même si leur statut change)
+const IDS_EXEMPLES = ['Q072'];
 
 // Lien Google Sheets -> URL d'export CSV de l'onglet voulu
 // (export CSV : texte tel qu'affiché, sans conversion de type des colonnes)
