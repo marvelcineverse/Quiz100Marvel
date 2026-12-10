@@ -113,3 +113,4 @@ audio.cache { display: none; }
 .place-2 .d-marche-bloc { height: 190px; }
 .place-3 .d-marche-bloc { height: 140px; }
 .d-podium-bas { display: flex; gap: 60px; font-size: 30px; color: var(--texte-2); }
+.d-joueur .puce.bonus { color: var(--violet); font-weight: 700; }

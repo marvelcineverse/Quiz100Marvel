@@ -278,3 +278,8 @@ details > summary { cursor: pointer; }
 .lien-joueurs { display: grid; gap: 4px; margin: 10px 0 0; }
 .lien-joueurs code { word-break: break-all; font-size: .82rem; background: var(--fond); padding: 6px 8px; border-radius: 6px; }
 .lien-joueurs .btn { justify-self: start; }
+
+/* Bonus joueur */
+.btn.bonus { justify-self: center; padding: 12px 18px; }
+.aide { background: var(--fond-3); border: 1px solid var(--violet); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+.aide p { margin: 0; }

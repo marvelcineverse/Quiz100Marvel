@@ -5,8 +5,9 @@ export const LETTRES = ['A', 'B', 'C', 'D'];
 // Couleurs des joueurs (par ordre d'inscription) et des cases neutres
 export const COULEURS_JOUEURS = ['#e62429', '#2f7bff', '#2fbf71', '#f0a030', '#b25cff'];
 export const COULEUR_NEUTRE = '#8a8fa8';
-// Équipes de viewers (Phase 2) : Avengers, X-Men, Gardiens, Fantastiques
-export const COULEURS_EQUIPES = ['#e62429', '#f0c030', '#2fbf71', '#2f7bff'];
+// Équipes de viewers : une par joueur, de la couleur du joueur
+export const couleurEquipe = (etat, numero) =>
+  couleurJoueur(etat, etat?.equipes?.find(e => e.numero === numero)?.joueur_id);
 export const couleurJoueur = (etat, id) => {
   const j = etat?.joueurs?.find(x => x.id === id);
   return j ? COULEURS_JOUEURS[(j.ordre - 1) % COULEURS_JOUEURS.length] : COULEUR_NEUTRE;

@@ -1,6 +1,6 @@
 // Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
-import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, COULEURS_EQUIPES } from './jeu.js';
+import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
@@ -51,8 +51,8 @@ function afficherBandeau() {
   $('#moi-pseudo').textContent = moi.pseudo;
   const n = etat?.nb_viewers ?? 0;
   const rang = moi.score > 0 && n ? ` · ${moi.rang}${moi.rang === 1 ? 'er' : 'e'} sur ${n}` : '';
-  $('#moi-equipe').textContent = (moi.equipe_nom ? `Équipe ${moi.equipe_nom}` : 'Équipes tirées en Phase 2') + rang;
-  document.body.style.setProperty('--equipe', moi.equipe !== null && moi.equipe !== undefined ? COULEURS_EQUIPES[moi.equipe] : 'var(--violet)');
+  $('#moi-equipe').textContent = (moi.equipe_nom ? `Équipe ${moi.equipe_nom}` : 'Équipe attribuée au début de la partie') + rang;
+  document.body.style.setProperty('--equipe', moi.equipe !== null && moi.equipe !== undefined ? couleurEquipe(etat, moi.equipe) : 'var(--violet)');
   $('#moi-score').textContent = moi.score;
 }
 
@@ -76,12 +76,11 @@ async function voter(tour, i) {
 function classements() {
   const top = etat?.top_viewers ?? [];
   const equipes = [...(etat?.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
-  const enP2 = etat?.partie?.phase === 2;
   return el('div', { class: 'classements' },
-    enP2 && equipes.length ? el('section', {},
+    equipes.length ? el('section', {},
       el('h3', {}, 'Équipes'),
       el('ol', { class: 'liste-classement' }, equipes.map(e => el('li', {
-        class: e.numero === moi?.equipe ? 'moi' : '', style: `--c:${COULEURS_EQUIPES[e.numero]}`,
+        class: e.numero === moi?.equipe ? 'moi' : '', style: `--c:${couleurEquipe(etat, e.numero)}`,
       }, el('span', {}, e.nom, el('span', { class: 'discret' }, ` · ${e.membres}`)), el('b', {}, `${e.score} pts`))))) : null,
     top.length && top[0].score > 0 ? el('section', {},
       el('h3', {}, 'Top viewers'),
@@ -167,7 +166,7 @@ function surEtat(nouvel) {
     return;
   }
   // équipe attribuée au début de la Phase 2
-  if ((moi.equipe === null || moi.equipe === undefined) && nouvel.partie?.phase === 2) demanderMaj(4000);
+  if ((moi.equipe === null || moi.equipe === undefined) && nouvel.partie?.phase >= 1) demanderMaj(4000);
   // score et rang mis à jour après chaque révélation où j'ai voté
   const t = nouvel.tour;
   if (t?.etape === 'revelee' && t.phase !== 0 && !majApresRevelation.has(t.id)) {

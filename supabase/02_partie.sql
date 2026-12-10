@@ -16,7 +16,7 @@
 -- ---------------------------------------------------------------------------
 -- Nettoyage de l'ancienne structure de partie
 -- ---------------------------------------------------------------------------
-drop table if exists public.quiz_points_equipes, public.quiz_reponses_viewers,
+drop table if exists public.quiz_bonus, public.quiz_points_equipes, public.quiz_reponses_viewers,
   public.quiz_reponses_joueurs, public.quiz_cases, public.quiz_themes, public.quiz_tours,
   public.quiz_viewers, public.quiz_equipes, public.quiz_joueurs, public.quiz_parties cascade;
 
@@ -61,6 +61,8 @@ create table public.quiz_parties (
   pts_viewer_p1   integer not null default 1,
   pts_viewer_p2   integer not null default 2,
   pts_equipe      integer not null default 2,
+  nb_bonus        integer not null default 3,      -- bonus « avis de l'équipe » par joueur
+  bonus_phase1    boolean not null default false,  -- bonus utilisables dès la Phase 1
   version         integer not null default 0,
   cree_le         timestamptz not null default now()
 );
@@ -77,9 +79,11 @@ create table public.quiz_joueurs (
   unique (partie_id, nom)
 );
 
+-- Une équipe de viewers par joueur (créées au démarrage de la Phase 1)
 create table public.quiz_equipes (
   partie_id uuid not null references public.quiz_parties on delete cascade,
-  numero    smallint not null,
+  numero    smallint not null,                -- = ordre du joueur
+  joueur_id uuid references public.quiz_joueurs on delete cascade,
   nom       text not null,
   score     integer not null default 0,
   temps_ms  bigint not null default 0,
@@ -166,10 +170,18 @@ create table public.quiz_points_equipes (
   primary key (tour_id, equipe)
 );
 
+-- Bonus utilisés : le joueur consulte l'avis de son équipe pour ce tour
+create table public.quiz_bonus (
+  tour_id   bigint not null references public.quiz_tours on delete cascade,
+  joueur_id uuid not null references public.quiz_joueurs on delete cascade,
+  le        timestamptz not null default clock_timestamp(),
+  primary key (tour_id, joueur_id)
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['quiz_parties','quiz_joueurs','quiz_equipes','quiz_viewers','quiz_tours',
+  foreach t in array array['quiz_bonus','quiz_parties','quiz_joueurs','quiz_equipes','quiz_viewers','quiz_tours',
     'quiz_themes','quiz_cases','quiz_reponses_joueurs','quiz_reponses_viewers','quiz_points_equipes'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
@@ -245,10 +257,14 @@ begin
     'maintenant', clock_timestamp(),
     'partie', jsonb_build_object('id', p.id, 'phase', p.phase, 'ecran', p.ecran,
       'duree_viewers', p.duree_viewers, 'tour_p2', p.tour_p2, 'nb_tours_p2', p.nb_tours_p2,
-      'afficher_themes', p.afficher_themes),
+      'afficher_themes', p.afficher_themes, 'nb_bonus', p.nb_bonus, 'bonus_phase1', p.bonus_phase1),
     'joueurs', coalesce((
       select jsonb_agg(jsonb_build_object('id', o.id, 'nom', o.nom, 'ordre', o.ordre, 'score', o.score,
-                                          'temps_ms', o.temps_ms, 'rang', o.rang_effectif) order by o.ordre)
+                                          'temps_ms', o.temps_ms, 'rang', o.rang_effectif,
+                                          'bonus_restants', greatest(0, p.nb_bonus - (
+                                            select count(*) from quiz_bonus b join quiz_tours bt on bt.id = b.tour_id
+                                            where b.joueur_id = o.id and bt.partie_id = p.id)))
+                         order by o.ordre)
       from quiz_joueurs_ordonnes(p.id) o), '[]'::jsonb),
     'joueur_du_tour', case when p.phase = 2 then quiz_joueur_du_tour(p.id) end,
     'nb_viewers', (select count(*) from quiz_viewers where partie_id = p.id),
@@ -257,7 +273,8 @@ begin
       from (select pseudo, score, temps_ms, equipe from quiz_viewers where partie_id = p.id
             order by score desc, temps_ms, rejoint_le limit 10) s), '[]'::jsonb),
     'equipes', coalesce((
-      select jsonb_agg(jsonb_build_object('numero', e.numero, 'nom', e.nom, 'score', e.score, 'temps_ms', e.temps_ms,
+      select jsonb_agg(jsonb_build_object('numero', e.numero, 'joueur_id', e.joueur_id, 'nom', e.nom,
+        'score', e.score, 'temps_ms', e.temps_ms,
         'membres', (select count(*) from quiz_viewers w where w.partie_id = p.id and w.equipe = e.numero))
         order by e.numero)
       from quiz_equipes e where e.partie_id = p.id), '[]'::jsonb),
@@ -286,7 +303,8 @@ begin
       'propositions', t.propositions, 'etape', t.etape, 'case_position', t.case_position,
       'joueur_actif', t.joueur_actif, 'proprietaire', t.proprietaire, 'sollicites', to_jsonb(t.sollicites),
       'ouverte_le', t.ouverte_le, 'fin_viewers', t.fin_viewers,
-      'ont_repondu', coalesce((select jsonb_agg(joueur_id) from quiz_reponses_joueurs where tour_id = t.id), '[]'::jsonb)));
+      'ont_repondu', coalesce((select jsonb_agg(joueur_id) from quiz_reponses_joueurs where tour_id = t.id), '[]'::jsonb),
+      'bonus', coalesce((select jsonb_agg(joueur_id) from quiz_bonus where tour_id = t.id), '[]'::jsonb)));
     if t.etape = 'revelee' then
       v := jsonb_set(v, '{tour,bonne_index}', to_jsonb(t.bonne_index));
       v := jsonb_set(v, '{tour,gagnant_id}', coalesce(to_jsonb(t.gagnant_id), 'null'::jsonb));
@@ -437,8 +455,8 @@ begin
     insert into quiz_viewers (partie_id, pseudo) values (v_partie, v_pseudo) returning * into v_w;
   end if;
 
-  -- équipes : Phase 2 uniquement, l'arrivant rejoint l'équipe la moins fournie
-  if v_w.equipe is null and v_phase = 2 then
+  -- équipes (une par joueur, dès la Phase 1) : l'arrivant rejoint l'équipe la moins fournie
+  if v_w.equipe is null and v_phase >= 1 then
     perform pg_advisory_xact_lock(hashtext('quiz_equipes'));
     update quiz_viewers set equipe = quiz_equipe_libre(v_partie) where id = v_w.id returning * into v_w;
   end if;
@@ -538,8 +556,6 @@ begin
   select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ', (random() * 23)::int + 1, 1), '')
     into v_code from generate_series(1, 4);
   insert into quiz_parties (code) values (v_code) returning id into v_id;
-  insert into quiz_equipes (partie_id, numero, nom)
-  values (v_id, 0, 'Avengers'), (v_id, 1, 'X-Men'), (v_id, 2, 'Gardiens'), (v_id, 3, 'Fantastiques');
   perform quiz_diffuser(v_id, true);
   return quiz_admin_etat(p_code);
 end;
@@ -574,7 +590,7 @@ begin
   update quiz_parties set duree_viewers = v_p.duree_viewers, afficher_themes = v_p.afficher_themes,
     nb_tours_p2 = v_p.nb_tours_p2, pts_p1 = v_p.pts_p1, pts_p2 = v_p.pts_p2, pts_vol = v_p.pts_vol,
     pts_droit = v_p.pts_droit, pts_viewer_p1 = v_p.pts_viewer_p1, pts_viewer_p2 = v_p.pts_viewer_p2,
-    pts_equipe = v_p.pts_equipe
+    pts_equipe = v_p.pts_equipe, nb_bonus = greatest(0, v_p.nb_bonus), bonus_phase1 = v_p.bonus_phase1
   where id = v_partie;
   perform quiz_diffuser(v_partie, false);
   return quiz_admin_etat(p_code);
@@ -628,14 +644,26 @@ $$;
 
 create function public.quiz_admin_demarrer_p1(p_code text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_partie uuid := quiz_partie_active();
+declare
+  v_partie uuid := quiz_partie_active();
+  v_w      record;
 begin
   perform quiz_verifier_admin(p_code);
   if v_partie is null then raise exception 'Aucune partie : crée-en une'; end if;
   if not exists (select 1 from quiz_joueurs where partie_id = v_partie) then
     raise exception 'Aucun joueur n''a rejoint la partie';
   end if;
-  update quiz_parties set phase = 1 where id = v_partie and phase = 0;
+  if (select phase from quiz_parties where id = v_partie) = 0 then
+    -- une équipe de viewers par joueur, viewers déjà inscrits répartis au hasard (équilibré)
+    delete from quiz_equipes where partie_id = v_partie;
+    insert into quiz_equipes (partie_id, numero, joueur_id, nom)
+    select v_partie, ordre, id, nom from quiz_joueurs where partie_id = v_partie;
+    perform pg_advisory_xact_lock(hashtext('quiz_equipes'));
+    for v_w in select id from quiz_viewers where partie_id = v_partie order by random() loop
+      update quiz_viewers set equipe = quiz_equipe_libre(v_partie) where id = v_w.id;
+    end loop;
+    update quiz_parties set phase = 1 where id = v_partie;
+  end if;
   perform quiz_diffuser(v_partie, true);
   return quiz_admin_etat(p_code);
 end;
@@ -740,13 +768,6 @@ begin
 
   -- ordre de passage figé
   update quiz_joueurs j set rang = o.rang_effectif from quiz_joueurs_ordonnes(v_partie) o where j.id = o.id;
-
-  -- équipes : répartition aléatoire équilibrée des viewers présents
-  perform pg_advisory_xact_lock(hashtext('quiz_equipes'));
-  update quiz_viewers set equipe = null where partie_id = v_partie;
-  for v_w in select id from quiz_viewers where partie_id = v_partie order by random() loop
-    update quiz_viewers set equipe = quiz_equipe_libre(v_partie) where id = v_w.id;
-  end loop;
 
   update quiz_parties set phase = 2, tour_p2 = 0, ecran = 'grille', tour_courant = null where id = v_partie;
   perform quiz_diffuser(v_partie, true);
@@ -1031,6 +1052,85 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Bonus : le joueur consulte l'avis de son équipe de viewers
+-- ---------------------------------------------------------------------------
+create function public.quiz_joueur_bonus(p_jeton uuid, p_tour bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_j quiz_joueurs;
+  v_t quiz_tours;
+  v_p quiz_parties;
+begin
+  select * into v_j from quiz_joueurs where jeton = p_jeton;
+  if not found then raise exception 'Joueur inconnu'; end if;
+  select * into v_p from quiz_parties where id = v_j.partie_id;
+  select * into v_t from quiz_tours where id = p_tour for update;
+  if not found or v_t.id is distinct from v_p.tour_courant then raise exception 'Cette question n''est plus en cours'; end if;
+  if v_t.phase = 0 or (v_t.phase = 1 and not v_p.bonus_phase1) then
+    raise exception 'Bonus indisponible sur cette question';
+  end if;
+  if not (v_j.id = any (v_t.sollicites)) then raise exception 'Ce n''est pas à toi de répondre'; end if;
+  if v_t.etape <> 'question' then raise exception 'Les réponses sont closes'; end if;
+  if exists (select 1 from quiz_reponses_joueurs where tour_id = v_t.id and joueur_id = v_j.id) then
+    raise exception 'Tu as déjà répondu';
+  end if;
+  if not exists (select 1 from quiz_bonus where tour_id = v_t.id and joueur_id = v_j.id) then
+    if (select count(*) from quiz_bonus b join quiz_tours t on t.id = b.tour_id
+        where b.joueur_id = v_j.id and t.partie_id = v_p.id) >= v_p.nb_bonus then
+      raise exception 'Plus de bonus disponible';
+    end if;
+    insert into quiz_bonus (tour_id, joueur_id) values (v_t.id, v_j.id);
+    perform quiz_diffuser(v_p.id, false);
+  end if;
+  return jsonb_build_object('fin_viewers', v_t.fin_viewers);
+end;
+$$;
+
+-- Avis de l'équipe, disponible une fois le vote des viewers terminé :
+-- répartition des votes, réponse(s) majoritaire(s), réponse du viewer le mieux classé ayant voté
+create function public.quiz_joueur_aide(p_jeton uuid, p_tour bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_j      quiz_joueurs;
+  v_t      quiz_tours;
+  v_equipe smallint;
+  v_stats  integer[];
+  v_max    integer;
+  v_best   record;
+begin
+  select * into v_j from quiz_joueurs where jeton = p_jeton;
+  if not found then raise exception 'Joueur inconnu'; end if;
+  select * into v_t from quiz_tours where id = p_tour;
+  if not found or not exists (select 1 from quiz_bonus where tour_id = p_tour and joueur_id = v_j.id) then
+    raise exception 'Bonus non activé sur cette question';
+  end if;
+  if clock_timestamp() < v_t.fin_viewers then
+    return jsonb_build_object('attendre', true, 'fin_viewers', v_t.fin_viewers);
+  end if;
+  select numero into v_equipe from quiz_equipes where joueur_id = v_j.id;
+
+  select array[count(*) filter (where r.choix = 0), count(*) filter (where r.choix = 1),
+               count(*) filter (where r.choix = 2), count(*) filter (where r.choix = 3)]
+    into v_stats
+  from quiz_reponses_viewers r join quiz_viewers w on w.id = r.viewer_id
+  where r.tour_id = v_t.id and w.equipe = v_equipe;
+  select max(x) into v_max from unnest(v_stats) x;
+
+  select w.pseudo, r.choix into v_best
+  from quiz_reponses_viewers r join quiz_viewers w on w.id = r.viewer_id
+  where r.tour_id = v_t.id and w.equipe = v_equipe
+  order by w.score desc, w.temps_ms, w.rejoint_le limit 1;
+
+  return jsonb_build_object(
+    'attendre', false,
+    'membres', (select count(*) from quiz_viewers where partie_id = v_t.partie_id and equipe = v_equipe),
+    'stats', to_jsonb(v_stats),
+    'majorite', case when v_max > 0 then (select jsonb_agg(i - 1) from generate_subscripts(v_stats, 1) i where v_stats[i] = v_max) else '[]'::jsonb end,
+    'meilleur', case when v_best.pseudo is not null then jsonb_build_object('pseudo', v_best.pseudo, 'choix', v_best.choix) end);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Droits : seules ces fonctions sont appelables depuis le web
 -- ---------------------------------------------------------------------------
 do $$
@@ -1043,6 +1143,7 @@ begin
   loop
     execute format('revoke all on function public.%I(%s) from public, anon, authenticated', r.proname, r.args);
     if r.proname in ('quiz_etat', 'quiz_joueur_rejoindre', 'quiz_joueur_moi', 'quiz_joueur_repondre',
+                     'quiz_joueur_bonus', 'quiz_joueur_aide',
                      'quiz_viewer_rejoindre', 'quiz_viewer_voter')
        or (r.proname like 'quiz\_admin\_%') then
       execute format('grant execute on function public.%I(%s) to anon, authenticated', r.proname, r.args);

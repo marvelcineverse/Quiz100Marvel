@@ -1,7 +1,7 @@
 // Écran joueur : rejoindre avec le code, répondre quand on est sollicité.
 import { rpc, configOk } from './supa.js';
 import {
-  el, remplir, local, synchroniser, propositions, enteteTour, voyant,
+  el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES,
   couleurJoueur, nomJoueur, formatTemps, grille, classement,
 } from './jeu.js';
 
@@ -13,6 +13,7 @@ let etat = null;
 const reponses = new Map(); // tour_id -> choix
 let envoiEnCours = false;
 let cleAffichee = null;
+const aides = new Map();    // tour_id -> { pret, data } : avis de l'équipe (bonus)
 
 async function chargerMoi(jeton) {
   const m = await rpc('quiz_joueur_moi', { p_jeton: jeton });
@@ -76,6 +77,67 @@ function roleMessage(tour) {
   return 'À toi de jouer !';
 }
 
+// ------------------------------------------------------------ bonus
+async function activerBonus(tour, restants) {
+  if (!confirm(`Utiliser un bonus pour voir l'avis de ton équipe ? (${restants} restant${restants > 1 ? 's' : ''})`)) return;
+  try {
+    await rpc('quiz_joueur_bonus', { p_jeton: moi.jeton, p_tour: tour.id });
+    aides.set(tour.id, { pret: false });
+    afficher(true);
+    chargerAide(tour);
+  } catch (ex) { flash(ex.message); }
+}
+
+async function chargerAide(tour) {
+  try {
+    const r = await rpc('quiz_joueur_aide', { p_jeton: moi.jeton, p_tour: tour.id });
+    if (r.attendre) {
+      setTimeout(() => chargerAide(tour), Math.max(300, Date.parse(r.fin_viewers) - maintenant() + 300));
+      return;
+    }
+    aides.set(tour.id, { pret: true, data: r });
+    afficher(true);
+  } catch (ex) {
+    setTimeout(() => chargerAide(tour), 2000);
+  }
+}
+
+function blocBonus(tour, moiEtat, ouvert) {
+  const p = etat.partie;
+  const permis = tour.phase === 2 || (tour.phase === 1 && p.bonus_phase1);
+  if (!permis || tour.etape === 'revelee' || !tour.sollicites.includes(moi.id)) return null;
+  const aide = aides.get(tour.id);
+  if (!aide && tour.bonus?.includes(moi.id)) { // rechargement de page
+    aides.set(tour.id, { pret: false });
+    chargerAide(tour);
+    return blocBonus(tour, moiEtat, ouvert);
+  }
+  if (!aide) {
+    if (!ouvert) return null;
+    const n = moiEtat.bonus_restants ?? 0;
+    return n > 0
+      ? el('button', { class: 'btn btn-secondaire bonus', type: 'button', onclick: () => activerBonus(tour, n) },
+        `🎁 Bonus : avis de mon équipe (${n} restant${n > 1 ? 's' : ''})`)
+      : el('p', { class: 'discret', style: 'text-align:center' }, 'Plus de bonus disponible');
+  }
+  if (!aide.pret) {
+    return el('div', { class: 'aide' },
+      el('b', {}, '🎁 Bonus activé'),
+      el('p', { class: 'discret' }, 'L\'avis de ton équipe s\'affiche à la fin du vote des viewers.'),
+      maintenant() < Date.parse(tour.fin_viewers) ? minuteur(tour.ouverte_le, tour.fin_viewers) : null);
+  }
+  const d = aide.data;
+  const total = d.stats.reduce((a, b) => a + b, 0);
+  const libelle = (i) => `${LETTRES[i]} · ${tour.propositions[i]}`;
+  return el('div', { class: 'aide' },
+    el('b', {}, `🎁 Avis de ton équipe (${total} vote${total > 1 ? 's' : ''} sur ${d.membres} viewer${d.membres > 1 ? 's' : ''})`),
+    total === 0 ? el('p', {}, 'Personne de ton équipe n\'a voté sur cette question.')
+      : el('p', {}, d.majorite.length > 1 ? 'Égalité : ' : 'Réponse majoritaire : ',
+        el('b', {}, d.majorite.map(libelle).join(' / ')),
+        ` (${Math.round((d.stats[d.majorite[0]] / total) * 100)} %)`),
+    d.meilleur ? el('p', {}, `Meilleur viewer de ton équipe (${d.meilleur.pseudo}) : `, el('b', {}, libelle(d.meilleur.choix))) : null);
+}
+
 function afficher(force = false) {
   if (!moi || !etat) return;
   const zone = $('#zone');
@@ -97,7 +159,7 @@ function afficher(force = false) {
 
   const tour = etat.tour;
   const cle = tour
-    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}-${p?.ecran}`
+    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}-${p?.ecran}-${moiEtat.bonus_restants}-${aides.get(tour.id)?.pret}`
     : `attente-${p?.phase}-${p?.ecran}-${p?.tour_p2}-${etat.version}`;
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
@@ -138,6 +200,7 @@ function afficher(force = false) {
     el('h2', { class: 'question' }, tour.question),
     propositions(tour, { choix: monChoix, bonne: revele ? tour.bonne_index : null, actif: ouvert, onChoisir: (i) => repondre(tour, i) }),
     statut,
+    blocBonus(tour, moiEtat, ouvert),
     // Phase 2 : après la révélation, la grille et le prochain joueur
     revele && tour.phase === 2 ? attente() : null,
   );

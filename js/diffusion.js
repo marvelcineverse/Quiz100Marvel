@@ -3,7 +3,7 @@
 import { configOk } from './supa.js';
 import {
   el, synchroniser, propositions, enteteTour, minuteur, maintenant, LETTRES,
-  couleurJoueur, nomJoueur, formatTemps, classement, grille, COULEURS_EQUIPES,
+  couleurJoueur, nomJoueur, formatTemps, classement, grille, couleurEquipe,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -35,7 +35,9 @@ function afficherJoueurs() {
     let etiquette = null;
     const sollicite = tour?.sollicites.includes(j.id);
     if (surQuestion && sollicite && !revele) {
-      etiquette = tour.ont_repondu.includes(j.id) ? el('span', { class: 'puce ok' }, 'A répondu') : el('span', { class: 'puce' }, 'En réflexion…');
+      etiquette = tour.ont_repondu.includes(j.id) ? el('span', { class: 'puce ok' }, 'A répondu')
+        : tour.bonus?.includes(j.id) ? el('span', { class: 'puce bonus' }, 'Bonus : demande à son équipe')
+          : el('span', { class: 'puce' }, 'En réflexion…');
     } else if (surQuestion && sollicite && revele) {
       const r = tour.reponses?.find(x => x.joueur_id === j.id);
       etiquette = !r ? el('span', { class: 'puce' }, 'Pas de réponse')
@@ -76,19 +78,18 @@ function ecranClassement() {
 function ecranViewers() {
   const top = (etat.top_viewers ?? []).filter(v => v.score > 0);
   const equipes = [...(etat.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms);
-  const enP2 = etat.partie.phase === 2;
   return el('div', { class: 'd-viewers-ecran' },
     el('section', {},
       el('h2', {}, 'Top viewers'),
       top.length ? el('ol', { class: 'd-top' }, top.map((v, i) => el('li', {},
         el('span', { class: 'd-rang-petit' }, String(i + 1)),
         el('span', { class: 'd-nom' }, v.pseudo),
-        enP2 && v.equipe !== null ? el('span', { class: 'pastille-couleur', style: `background:${COULEURS_EQUIPES[v.equipe]}` }) : null,
+        v.equipe !== null ? el('span', { class: 'pastille-couleur', style: `background:${couleurEquipe(etat, v.equipe)}` }) : null,
         el('b', {}, `${v.score} pts`))))
         : el('p', { class: 'd-legende' }, 'Pas encore de points')),
-    enP2 && equipes.length ? el('section', {},
+    equipes.length ? el('section', {},
       el('h2', {}, 'Équipes'),
-      el('div', { class: 'd-equipes' }, equipes.map((e, i) => el('div', { class: 'd-equipe-carte', style: `--c:${COULEURS_EQUIPES[e.numero]}` },
+      el('div', { class: 'd-equipes' }, equipes.map((e, i) => el('div', { class: 'd-equipe-carte', style: `--c:${couleurEquipe(etat, e.numero)}` },
         el('span', { class: 'd-rang-petit' }, String(i + 1)),
         el('span', { class: 'd-nom' }, e.nom),
         el('span', { class: 'd-membres' }, `${e.membres} membre${e.membres > 1 ? 's' : ''}`),
@@ -112,7 +113,7 @@ function ecranPodium() {
     el('div', { class: 'd-podium-bas' },
       joueurs[3] ? el('span', {}, `4e : ${joueurs[3].nom} · ${joueurs[3].score} pts`) : null,
       viewer?.score > 0 ? el('span', {}, `Meilleur viewer : ${viewer.pseudo} · ${viewer.score} pts`) : null,
-      etat.partie.phase === 2 && equipe?.score > 0 ? el('span', { style: `color:${COULEURS_EQUIPES[equipe.numero]}` }, `Équipe gagnante : ${equipe.nom}`) : null));
+      etat.partie.phase === 2 && equipe?.score > 0 ? el('span', { style: `color:${couleurEquipe(etat, equipe.numero)}` }, `Équipe gagnante : ${equipe.nom}`) : null));
 }
 
 function ecranGrille() {

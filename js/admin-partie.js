@@ -79,6 +79,7 @@ function afficherPartie() {
   remplir($('#p-joueurs'), (joueurs ?? []).map(j => el('li', { style: `--c:${couleurJoueur(etat, j.id)}` },
     el('span', {}, j.nom),
     p?.phase > 0 ? el('span', { class: 'discret', title: 'Temps cumulé des bonnes réponses' }, formatTemps(j.temps_ms)) : null,
+    p?.phase > 0 ? el('span', { class: 'discret', title: 'Bonus restants' }, `🎁${j.bonus_restants}`) : null,
     el('b', {}, `${j.score} pt${j.score > 1 ? 's' : ''}`),
     p?.phase === 0 ? el('button', {
       class: 'btn btn-discret btn-petit', title: 'Retirer',
@@ -107,7 +108,7 @@ $('#btn-nouvelle').addEventListener('click', (e) => {
   action('quiz_admin_nouvelle_partie', {}, e.target);
 });
 $('#btn-demarrer-p1').addEventListener('click', (e) => {
-  if (!confirm(`Démarrer la Phase 1 avec ${etat?.joueurs?.length ?? 0} joueur(s) ? Plus personne ne pourra rejoindre comme joueur.`)) return;
+  if (!confirm(`Démarrer la Phase 1 avec ${etat?.joueurs?.length ?? 0} joueur(s) ? Plus personne ne pourra rejoindre comme joueur, et les viewers seront répartis dans une équipe par joueur.`)) return;
   action('quiz_admin_demarrer_p1', {}, e.target);
 });
 document.querySelectorAll('#p-ecrans [data-ecran]').forEach(b => b.addEventListener('click', () => action('quiz_admin_ecran', { p_ecran: b.dataset.ecran }, b)));
@@ -146,7 +147,7 @@ function afficherTour() {
     const r = t.reponses?.find(x => x.joueur_id === id);
     const role = t.phase === 2 && t.proprietaire ? (id === t.proprietaire ? ' (droit de réponse)' : ' (voleur)') : '';
     return el('tr', {},
-      el('td', { style: `border-left:4px solid ${couleurJoueur(etat, id)}` }, nomJoueur(etat, id) + role),
+      el('td', { style: `border-left:4px solid ${couleurJoueur(etat, id)}` }, nomJoueur(etat, id) + role + (t.bonus?.includes(id) ? ' 🎁' : '')),
       el('td', {}, r ? `${LETTRES[r.choix]} · ${t.propositions[r.choix]}` : el('span', { class: 'discret' }, 'en réflexion…')),
       el('td', { class: r ? (r.correct ? 'ok' : 'ko') : '' }, r ? (r.correct ? '✓' : '✗') : ''),
       el('td', { class: 'discret' }, r ? formatTemps(r.temps_ms) : ''),
@@ -320,7 +321,7 @@ $('#btn-tirer').addEventListener('click', (e) => {
 });
 $('#btn-demarrer-p2').addEventListener('click', (e) => {
   const ordre = [...etat.joueurs].sort((a, b) => a.rang - b.rang).map(j => j.nom).join(', ');
-  if (!confirm(`Démarrer la Phase 2 ? Ordre de passage : ${ordre}. Les thèmes et l'ordre seront figés, les viewers répartis en équipes.`)) return;
+  if (!confirm(`Démarrer la Phase 2 ? Ordre de passage : ${ordre}. Les thèmes et l'ordre seront figés.`)) return;
   action('quiz_admin_demarrer_p2', {}, e.target);
 });
 

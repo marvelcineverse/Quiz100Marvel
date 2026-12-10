@@ -9,7 +9,7 @@ Pages web statiques + Supabase (base, temps réel). Aucune étape de compilation
 |---|---|
 | `admin.html` | Lucas : import, contrôle des questions, pilotage des deux phases, thèmes, grille, scores |
 | `joueur.html` | Les 4 joueurs : code de partie + nom, QCM sans limite de temps |
-| `viewer.html` | Viewers : pseudo, 10 s par question, score, classements (équipes en Phase 2) |
+| `viewer.html` | Viewers : pseudo, 10 s par question, score, classements, équipe du joueur soutenu |
 | `diffusion.html` | Capture plein écran (1920×1080) : accueil, question, grille, classement, viewers |
 
 Joueurs, viewers et diffusion ne voient que la question et les 4 propositions (mélangées).
@@ -60,7 +60,7 @@ Joueurs sans limite, viewers 10 s. Révélation automatique quand tous les joueu
    automatiquement devant les autres joueurs du départage).
 2. *Tirer la grille* : 3 questions sur 4 par thème + 12 neutres sur 14, placées au hasard (36 cases).
 3. Thèmes choisis à l'oral (ordre 1-2-3-4-1-2-3-4) : les attribuer dans les menus (2 par joueur).
-4. *Démarrer la Phase 2* : ordre et thèmes figés, viewers répartis au hasard en 4 équipes.
+4. *Démarrer la Phase 2* : ordre et thèmes figés.
 
 **Phase 2** (28 tours, 7 par joueur) : le joueur annonce une case, l'admin la clique, voit la question,
 puis *Lancer*. Case neutre ou de son thème : +2 si juste. Case d'un adversaire = **vol** : voleur et
@@ -68,7 +68,14 @@ propriétaire répondent à l'aveugle ; voleur juste +2 (le propriétaire rien),
 *Remplacer la question* pioche une question non utilisée du même thème.
 
 **Viewers** : 1 pt par bonne réponse en Phase 1, 2 en Phase 2 (réponses après 10 s refusées).
-Équipe : +2 si plus de la moitié de ses membres répond juste. Aucun effet sur les joueurs.
+Une équipe par joueur : au démarrage de la Phase 1, chaque viewer est rattaché à un joueur (répartition
+équilibrée ; un nouvel arrivant rejoint l'équipe la moins fournie). En Phase 2, une équipe marque +2 si
+plus de la moitié de ses membres répond juste (classement à part, aucun effet sur le score des joueurs).
+
+**Bonus** (3 par joueur, Phase 2 ; réglables, Phase 1 en option) : pendant une question où il doit
+répondre, le joueur touche « Bonus : avis de mon équipe ». À la fin du vote des viewers, il voit la réponse
+majoritaire de son équipe et celle de son viewer le mieux classé, puis choisit sa réponse.
+Un bonus utilisé sur une question annulée est rendu.
 
 **Fin** : bouton *Podium final* (vainqueur, podium, meilleur viewer, équipe gagnante).
 
