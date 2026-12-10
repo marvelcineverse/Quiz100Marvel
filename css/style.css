@@ -275,3 +275,6 @@ details > summary { cursor: pointer; }
 .liste-classement li > * { margin-right: 6px; }
 .liste-classement li b { float: right; margin: 0; }
 .liste-classement li.moi { outline: 1px solid var(--equipe); }
+.lien-joueurs { display: grid; gap: 4px; margin: 10px 0 0; }
+.lien-joueurs code { word-break: break-all; font-size: .82rem; background: var(--fond); padding: 6px 8px; border-radius: 6px; }
+.lien-joueurs .btn { justify-self: start; }

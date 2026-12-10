@@ -105,14 +105,14 @@ function afficher(force = false) {
   }
 
   const ouvert = tour && tour.phase !== 0 && tour.etape !== 'revelee' && maintenant() < Date.parse(tour.fin_viewers);
-  const cle = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}-${moi.score}` : `attente-${partie.phase}-${etat.version}`;
+  const cle = tour ? `${tour.id}-${tour.etape}-${ouvert}-${votes.get(tour.id)}-${moi.score}-${partie.ecran}` : `attente-${partie.phase}-${etat.version}`;
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
 
-  if (!tour) {
+  if (!tour || partie.ecran === 'podium') {
     remplir(zone,
       el('div', { class: 'attente' },
-        el('h2', {}, partie.phase === 0 ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
+        el('h2', {}, partie.ecran === 'podium' ? 'Merci d\'avoir joué !' : partie.phase === 0 ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
         el('p', { class: 'discret' }, `${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''} connecté${etat.nb_viewers > 1 ? 's' : ''}`)),
       classements());
     return;

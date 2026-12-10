@@ -44,7 +44,8 @@ Le bilan vérifie : questions de Phase 1, au moins 3 questions par thème, au mo
 
 ## Déroulé
 
-**Avant le live** : *Nouvelle partie* → code de 4 caractères. Les joueurs le saisissent sur `joueur.html`.
+**Avant le live** : *Nouvelle partie* → code de 4 caractères et lien à envoyer aux 4 joueurs
+(`joueur.html?code=…`, volontairement absent de l'accueil ; 4 joueurs maximum).
 Ordre de la Phase 1 : aléatoire (*Mélanger*) ou ajusté avec ▲▼.
 
 **Phase 1** (50 questions) : *Démarrer la Phase 1*. Pour chaque question, l'admin lit la prochaine
@@ -55,7 +56,8 @@ Joueurs sans limite, viewers 10 s. Révélation automatique quand tous les joueu
 
 **Préparation de la Phase 2** :
 1. Ordre de passage = classement Phase 1 (▲▼ pour corriger, *Question de départage* en cas d'égalité :
-   question tirée parmi les questions non utilisées, le premier qui répond juste gagne).
+   question tirée parmi les questions non utilisées, le premier qui répond juste gagne et passe
+   automatiquement devant les autres joueurs du départage).
 2. *Tirer la grille* : 3 questions sur 4 par thème + 12 neutres sur 14, placées au hasard (36 cases).
 3. Thèmes choisis à l'oral (ordre 1-2-3-4-1-2-3-4) : les attribuer dans les menus (2 par joueur).
 4. *Démarrer la Phase 2* : ordre et thèmes figés, viewers répartis au hasard en 4 équipes.
@@ -67,6 +69,8 @@ propriétaire répondent à l'aveugle ; voleur juste +2 (le propriétaire rien),
 
 **Viewers** : 1 pt par bonne réponse en Phase 1, 2 en Phase 2 (réponses après 10 s refusées).
 Équipe : +2 si plus de la moitié de ses membres répond juste. Aucun effet sur les joueurs.
+
+**Fin** : bouton *Podium final* (vainqueur, podium, meilleur viewer, équipe gagnante).
 
 Tous les points sont modifiables dans *Réglages*. *Annuler la question* retire ce qu'elle a donné.
 Rechargement de page : joueurs et viewers retrouvent leur place (jeton mémorisé dans le navigateur).

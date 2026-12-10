@@ -48,7 +48,7 @@ create table public.quiz_parties (
   phase           smallint not null default 0,      -- 0 inscriptions, 1, 2
   terminee        boolean not null default false,
   ecran           text not null default 'accueil'
-                  check (ecran in ('accueil', 'question', 'grille', 'classement', 'viewers')),
+                  check (ecran in ('accueil', 'question', 'grille', 'classement', 'viewers', 'podium')),
   tour_courant    bigint,
   tour_p2         integer not null default 0,       -- tours de Phase 2 déjà joués
   nb_tours_p2     integer not null default 28,
@@ -348,7 +348,7 @@ begin
   if exists (select 1 from quiz_joueurs where partie_id = v_partie.id and lower(nom) = lower(v_nom)) then
     raise exception 'Ce nom est déjà pris';
   end if;
-  if (select count(*) from quiz_joueurs where partie_id = v_partie.id) >= 5 then
+  if (select count(*) from quiz_joueurs where partie_id = v_partie.id) >= 4 then
     raise exception 'La partie est complète';
   end if;
   insert into quiz_joueurs (partie_id, nom, ordre)
@@ -586,6 +586,9 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_partie uuid := quiz_partie_active();
 begin
   perform quiz_verifier_admin(p_code);
+  if p_ecran not in ('accueil', 'question', 'grille', 'classement', 'viewers', 'podium') then
+    raise exception 'Écran inconnu';
+  end if;
   update quiz_parties set ecran = p_ecran where id = v_partie;
   perform quiz_diffuser(v_partie, false);
   return quiz_admin_etat(p_code);
@@ -943,7 +946,17 @@ begin
   else -- départage : le premier qui répond juste
     update quiz_tours set gagnant_id = (
       select joueur_id from quiz_reponses_joueurs where tour_id = v_t.id and correct order by repondu_le limit 1)
-    where id = v_t.id;
+    where id = v_t.id returning * into v_t;
+    -- avant la Phase 2 : le gagnant passe devant les autres joueurs du départage
+    if v_p.phase = 1 and v_t.gagnant_id is not null then
+      with ord as (select o.id, o.rang_effectif r from quiz_joueurs_ordonnes(v_partie) o),
+           places as (select r, row_number() over (order by r) k from ord where id = any (v_t.sollicites)),
+           partants as (select id, row_number() over (order by (id = v_t.gagnant_id) desc, r) k
+                        from ord where id = any (v_t.sollicites)),
+           nouvel as (select o.id, coalesce(pl.r, o.r) nr from ord o
+                      left join partants pa on pa.id = o.id left join places pl on pl.k = pa.k)
+      update quiz_joueurs j set rang = n.nr from nouvel n where j.id = n.id;
+    end if;
   end if;
 
   -- scores et temps cumulés des joueurs (temps des bonnes réponses, hors départage)

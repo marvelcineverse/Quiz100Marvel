@@ -97,3 +97,19 @@ audio.cache { display: none; }
 .d-equipe-carte .d-nom { flex: 1; font-weight: 800; }
 .d-membres { font-size: 26px; color: var(--texte-2); }
 .d-equipe-carte b { color: var(--c); }
+
+/* Podium final */
+.d-podium { width: 100%; display: grid; justify-items: center; gap: 20px; }
+.d-vainqueur { text-align: center; }
+.d-vainqueur-titre { font-family: var(--police-titre); font-size: 52px; text-transform: uppercase; color: var(--texte-2); letter-spacing: .06em; }
+.d-vainqueur-nom { font-size: 130px; font-weight: 800; color: var(--c); line-height: 1; text-shadow: 0 0 60px color-mix(in srgb, var(--c) 60%, transparent); }
+.d-marches { display: grid; grid-template-columns: repeat(3, 340px); gap: 24px; align-items: end; margin-top: 10px; }
+.d-marche { display: grid; justify-items: center; gap: 6px; }
+.d-marche-nom { font-size: 40px; font-weight: 800; }
+.d-marche-pts { font-size: 30px; color: var(--c); font-weight: 700; }
+.d-marche-bloc { width: 100%; display: grid; place-items: center; font-family: var(--police-titre); font-size: 110px; color: #fff;
+  background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 35%, var(--fond))); border-radius: 16px 16px 0 0; }
+.place-1 .d-marche-bloc { height: 260px; }
+.place-2 .d-marche-bloc { height: 190px; }
+.place-3 .d-marche-bloc { height: 140px; }
+.d-podium-bas { display: flex; gap: 60px; font-size: 30px; color: var(--texte-2); }

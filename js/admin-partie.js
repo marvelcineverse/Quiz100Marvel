@@ -61,8 +61,16 @@ function ficheQuestion(q, { bonne = true } = {}) {
 function afficherPartie() {
   const p = etat?.partie;
   const libelle = !p ? 'Aucune partie' : ['Inscriptions ouvertes', 'Phase 1', 'Phase 2'][p.phase];
+  const lienJoueurs = p ? `${location.origin}${location.pathname.replace(/admin\.html$/, '')}joueur.html?code=${etat.code}` : '';
   remplir($('#p-infos'),
     p ? el('div', {}, el('div', { class: 'discret' }, 'Code joueurs'), el('div', { class: 'code-partie' }, etat.code ?? '')) : null,
+    p?.phase === 0 ? el('p', { class: 'lien-joueurs' },
+      el('span', { class: 'discret' }, 'Lien à envoyer aux 4 joueurs (pas affiché sur l\'accueil) : '),
+      el('code', {}, lienJoueurs),
+      el('button', {
+        class: 'btn btn-discret btn-petit', type: 'button',
+        onclick: () => navigator.clipboard?.writeText(lienJoueurs).then(() => toast('Lien copié'), () => toast('Copie impossible', true)),
+      }, 'Copier')) : null,
     el('p', {}, el('b', {}, libelle), p ? ` · ${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''}` : ''),
   );
   $('#btn-demarrer-p1').hidden = p?.phase !== 0;
@@ -78,7 +86,7 @@ function afficherPartie() {
     }, '✕') : null,
   )));
   $('#p-joueurs-aide').textContent = !p ? 'Crée une partie pour obtenir un code.'
-    : p.phase === 0 ? 'Les joueurs rejoignent sur joueur.html avec le code.'
+    : p.phase === 0 ? '4 joueurs maximum. Ils rejoignent avec le lien ci-dessus.'
       : 'Classement : points, puis plus petit temps cumulé.';
 
   document.querySelectorAll('#p-ecrans [data-ecran]').forEach(b => b.classList.toggle('btn-secondaire', b.dataset.ecran === p?.ecran));

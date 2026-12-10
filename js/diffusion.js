@@ -95,6 +95,26 @@ function ecranViewers() {
         el('b', {}, `${e.score} pts`))))) : null);
 }
 
+function ecranPodium() {
+  const joueurs = classement(etat.joueurs);
+  const [premier] = joueurs;
+  const marche = (j, place) => j ? el('div', { class: `d-marche place-${place}`, style: `--c:${couleurJoueur(etat, j.id)}` },
+    el('div', { class: 'd-marche-nom' }, j.nom),
+    el("div", { class: "d-marche-pts" }, `${j.score} pt${j.score > 1 ? "s" : ""}`),
+    el('div', { class: 'd-marche-bloc' }, String(place))) : el('div');
+  const equipe = [...(etat.equipes ?? [])].sort((a, b) => b.score - a.score || a.temps_ms - b.temps_ms)[0];
+  const viewer = (etat.top_viewers ?? [])[0];
+  return el('div', { class: 'd-podium' },
+    premier ? el('div', { class: 'd-vainqueur' },
+      el('div', { class: 'd-vainqueur-titre' }, 'Vainqueur du Quiz du Multivers'),
+      el('div', { class: 'd-vainqueur-nom', style: `--c:${couleurJoueur(etat, premier.id)}` }, premier.nom)) : null,
+    el('div', { class: 'd-marches' }, marche(joueurs[1], 2), marche(joueurs[0], 1), marche(joueurs[2], 3)),
+    el('div', { class: 'd-podium-bas' },
+      joueurs[3] ? el('span', {}, `4e : ${joueurs[3].nom} · ${joueurs[3].score} pts`) : null,
+      viewer?.score > 0 ? el('span', {}, `Meilleur viewer : ${viewer.pseudo} · ${viewer.score} pts`) : null,
+      etat.partie.phase === 2 && equipe?.score > 0 ? el('span', { style: `color:${COULEURS_EQUIPES[equipe.numero]}` }, `Équipe gagnante : ${equipe.nom}`) : null));
+}
+
 function ecranGrille() {
   const p = etat.partie;
   const fini = p.tour_p2 >= p.nb_tours_p2;
@@ -130,7 +150,7 @@ function afficher() {
   const tour = etat?.tour;
   const ecran = ecranCourant();
   $('#d-meta').textContent = tour && ecran === 'question' ? enteteTour(tour, etat)
-    : ecran === 'grille' ? 'Phase 2 · La grille' : etat?.partie?.phase === 1 ? 'Phase 1' : '';
+    : ecran === 'grille' ? 'Phase 2 · La grille' : ecran === 'podium' ? 'Résultats' : etat?.partie?.phase === 1 ? 'Phase 1' : '';
   afficherJoueurs();
 
   // on ne reconstruit le centre que s'il change (évite de relancer le minuteur)
@@ -141,7 +161,7 @@ function afficher() {
   if (cle === cleCentre) return;
   cleCentre = cle;
 
-  const vues = { accueil: ecranAccueil, classement: ecranClassement, viewers: ecranViewers, grille: ecranGrille };
+  const vues = { accueil: ecranAccueil, classement: ecranClassement, viewers: ecranViewers, grille: ecranGrille, podium: ecranPodium };
   $('#d-centre').replaceChildren(!etat?.partie ? ecranAccueil()
     : ecran === 'question' ? ecranQuestion(tour) : (vues[ecran] ?? ecranAccueil)());
 

@@ -2,7 +2,7 @@
 import { rpc, configOk } from './supa.js';
 import {
   el, remplir, local, synchroniser, propositions, enteteTour, voyant,
-  couleurJoueur, nomJoueur, formatTemps, grille,
+  couleurJoueur, nomJoueur, formatTemps, grille, classement,
 } from './jeu.js';
 
 const $ = (s) => document.querySelector(s);
@@ -97,12 +97,12 @@ function afficher(force = false) {
 
   const tour = etat.tour;
   const cle = tour
-    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}`
-    : `attente-${p?.phase}-${p?.tour_p2}-${etat.version}`;
+    ? `${tour.id}-${tour.etape}-${reponses.get(tour.id)}-${tour.ont_repondu.length}-${p?.ecran}`
+    : `attente-${p?.phase}-${p?.ecran}-${p?.tour_p2}-${etat.version}`;
   if (!force && cle === cleAffichee) return;
   cleAffichee = cle;
 
-  if (!tour) {
+  if (!tour || p?.ecran === 'podium') {
     remplir(zone, attente());
     return;
   }
@@ -138,12 +138,20 @@ function afficher(force = false) {
     el('h2', { class: 'question' }, tour.question),
     propositions(tour, { choix: monChoix, bonne: revele ? tour.bonne_index : null, actif: ouvert, onChoisir: (i) => repondre(tour, i) }),
     statut,
+    // Phase 2 : après la révélation, la grille et le prochain joueur
+    revele && tour.phase === 2 ? attente() : null,
   );
 }
 
 function attente() {
   const p = etat.partie;
   if (!p) return el('div', { class: 'attente' }, el('h2', {}, 'Partie terminée'));
+  if (p.ecran === 'podium') {
+    const rang = classement(etat.joueurs).findIndex(j => j.id === moi.id) + 1;
+    return el('div', { class: 'attente' },
+      el('h2', {}, rang === 1 ? 'Tu as gagné le Quiz du Multivers ! 🏆' : `Tu termines ${rang}e`),
+      el('p', { class: 'discret' }, 'Merci d\'avoir joué !'));
+  }
   if (p.phase === 0) {
     return el('div', { class: 'attente' }, el('h2', {}, 'Tu es bien inscrit !'),
       el('p', { class: 'discret' }, `Joueurs : ${etat.joueurs.map(j => j.nom).join(', ')}`));
