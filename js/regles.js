@@ -53,7 +53,7 @@ function bonAsavoir(joueur) {
 export function reglesViewer({ nbBonus = 3, duree = 10, ptsP1 = 1, ptsP2 = 2 } = {}) {
   return [
     avertissement(),
-    carte('🎬', 'Le principe', `<p>4 joueurs s'affrontent en direct dans un quiz Marvel. Toi, tu joues en même temps qu'eux depuis ton téléphone :
+    carte('🎬', 'Le principe', `<p>Les joueurs s'affrontent en direct dans un quiz Marvel. Toi, tu joues en même temps qu'eux depuis ton téléphone :
       chaque question apparaît sur ton écran avec 4 propositions.</p>
       <ul class="liste-icones">
         <li><span>⏱️</span>Tu as <b>${duree} secondes</b> pour répondre. Après, ta réponse ne compte plus.</li>
@@ -62,7 +62,7 @@ export function reglesViewer({ nbBonus = 3, duree = 10, ptsP1 = 1, ptsP2 = 2 } =
     carte('🏁', 'Les deux phases', phases(ptsP1, ptsP2,
       `<p>En Phase 2, les joueurs choisissent tour à tour une case de la grille, chaque case cache une question.
         La vraie grille est montrée quelques secondes, puis elle redevient grise : ils doivent se souvenir où sont les thèmes.</p>${grilleMemo()}`)),
-    carte('🤝', 'Ton équipe', `<p>Au début de la partie, tu es rattaché automatiquement à l'un des 4 joueurs : tu fais partie de son équipe.
+    carte('🤝', 'Ton équipe', `<p>Au début de la partie, tu es rattaché automatiquement à l'un des joueurs : tu fais partie de son équipe.
       Ton équipe est indiquée en haut de ton écran.</p>
       <ul class="liste-icones">
         <li><span>🎁</span>Chaque joueur a <b>${nbBonus} bonus</b> pour toute la partie : quand il hésite, il peut consulter l'avis de son équipe,
@@ -79,21 +79,21 @@ export function reglesViewer({ nbBonus = 3, duree = 10, ptsP1 = 1, ptsP2 = 2 } =
 export function reglesJoueur({ nbBonus = 3, duree = 10, ptsP1 = 1, ptsP2 = 2, ptsVol = 2, ptsDroit = 1 } = {}) {
   return [
     avertissement(),
-    carte('🎬', 'Le principe', `<p>Tu affrontes 3 autres joueurs en direct. Chaque question apparaît sur ton téléphone avec 4 propositions,
+    carte('🎬', 'Le principe', `<p>Tu affrontes les autres joueurs en direct. Chaque question apparaît sur ton téléphone avec 4 propositions,
       et en même temps à l'écran du live.</p>
       <ul class="liste-icones">
         <li><span>⚡</span>Pas de minuteur pour toi, mais <b>la vitesse compte</b> : à égalité de points, le plus rapide (temps cumulé des bonnes réponses) passe devant.</li>
         <li><span>✅</span>À la révélation, tu vois la bonne réponse, ton résultat et le classement.</li>
       </ul>`),
-    carte('1️⃣', 'Phase 1 : 50 questions', `<p>Les 4 joueurs répondent à toutes les questions. Chaque bonne réponse rapporte ${pts(ptsP1)}.</p>
+    carte('1️⃣', 'Phase 1 : 50 questions', `<p>Tous les joueurs répondent à toutes les questions. Chaque bonne réponse rapporte ${pts(ptsP1)}.</p>
       <p>Le classement de la Phase 1 décide de l'ordre de passage en Phase 2. En cas d'égalité, une <b>question de départage</b> :
         le premier qui répond juste passe devant.</p>`),
     carte('2️⃣', 'Phase 2 : la grille', `<ul class="liste-icones">
-        <li><span>🎨</span>Chacun choisit <b>2 thèmes</b>, dans l'ordre du classement (du 1er au 4e, deux fois). Les 36 cases : 3 par thème et 12 neutres.</li>
+        <li><span>🎨</span>Chacun choisit <b>2 thèmes</b>, dans l'ordre du classement (du 1er au dernier, deux fois). Les thèmes que personne ne choisit deviennent des cases neutres.</li>
         <li><span>🧠</span>La vraie grille est montrée quelques secondes, puis elle redevient grise : <b>mémorise où sont les thèmes</b>.</li>
       </ul>${grilleMemo()}
       <ul class="liste-icones">
-        <li><span>🗣️</span>À ton tour (7 tours chacun), annonce une case à voix haute.</li>
+        <li><span>🗣️</span>À ton tour (chacun joue le même nombre de tours), annonce une case à voix haute.</li>
         <li><span>⚪</span>Case neutre ou de ton thème : ${pts(ptsP2)} si tu as juste.</li>
         <li><span>🦹</span>Case d'un adversaire = <b>vol</b> ! Vous répondez tous les deux, à l'aveugle. Voleur juste : ${pts(ptsVol)} pour lui.
           Sinon, le propriétaire juste : ${pts(ptsDroit)} (droit de réponse).</li>

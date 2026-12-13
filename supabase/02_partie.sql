@@ -768,14 +768,24 @@ begin
   if (select count(*) from quiz_cases where partie_id = v_partie) <> 36 then
     raise exception 'Tire d''abord la grille';
   end if;
-  if exists (select 1 from quiz_themes where partie_id = v_partie and joueur_id is null) then
-    raise exception 'Tous les thèmes doivent être attribués';
+  -- 2 thèmes par joueur (à 3 joueurs, 2 thèmes restent sans propriétaire)
+  if exists (select 1 from quiz_joueurs j where j.partie_id = v_partie
+             and (select count(*) from quiz_themes t where t.partie_id = v_partie and t.joueur_id = j.id) <> 2) then
+    raise exception 'Chaque joueur doit avoir 2 thèmes';
   end if;
+  -- thèmes non choisis : leurs cases deviennent neutres
+  update quiz_cases c set theme = null
+  where c.partie_id = v_partie
+    and c.theme in (select theme from quiz_themes where partie_id = v_partie and joueur_id is null);
+  delete from quiz_themes where partie_id = v_partie and joueur_id is null;
 
   -- ordre de passage figé
   update quiz_joueurs j set rang = o.rang_effectif from quiz_joueurs_ordonnes(v_partie) o where j.id = o.id;
 
-  update quiz_parties set phase = 2, tour_p2 = 0, ecran = 'grille', tour_courant = null where id = v_partie;
+  -- même nombre de tours pour chacun (28 à 4 joueurs, 27 à 3)
+  update quiz_parties set phase = 2, tour_p2 = 0, ecran = 'grille', tour_courant = null,
+    nb_tours_p2 = greatest(1, nb_tours_p2 - nb_tours_p2 % greatest(1, (select count(*) from quiz_joueurs where partie_id = v_partie)))
+  where id = v_partie;
   perform quiz_diffuser(v_partie, true);
   return quiz_admin_etat(p_code);
 end;

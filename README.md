@@ -62,7 +62,8 @@ Joueurs sans limite, viewers 10 s. Révélation automatique quand tous les joueu
 3. Thèmes choisis à l'oral (ordre 1-2-3-4-1-2-3-4) : les attribuer dans les menus (2 par joueur).
    Pendant la préparation, joueurs et viewers voient la liste des thèmes (et à qui ils sont), jamais leur place :
    la grille publique (joueurs, viewers, diffusion) reste grise, le serveur n'envoie pas les thèmes des cases.
-4. *Démarrer la Phase 2* : ordre et thèmes figés.
+4. *Démarrer la Phase 2* : ordre et thèmes figés. Il faut 2 thèmes par joueur. À 3 joueurs, les 2 thèmes non
+   choisis deviennent des cases neutres, et le nombre de tours est arrondi pour que chacun joue autant (28 → 27).
 5. *Lancer la mémorisation* : tout le monde voit la vraie grille pendant la durée réglée (30 s par défaut,
    Réglages), avec un compte à rebours, puis elle redevient grise. Une case jouée affiche ensuite son thème.
    *Remontrer la grille* relance une mémorisation entre deux tours.

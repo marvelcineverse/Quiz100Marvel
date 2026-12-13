@@ -344,9 +344,10 @@ function afficherPrep() {
     : el('p', { class: 'discret' }, 'Tire d\'abord la grille.'));
 
   remplir($('#prep-grille'), etat.grille?.length ? grille(etat, { themesAdmin: etat.grille_admin }) : null);
-  const pret = etat.grille?.length === 36 && themes.length && themes.every(t => t.joueur_id);
+  // 2 thèmes par joueur ; les thèmes non choisis (à 3 joueurs) deviendront neutres au démarrage
+  const pret = etat.grille?.length === 36 && themes.length && etat.joueurs.every(j => compte(j.id) === 2);
   $('#btn-demarrer-p2').disabled = !pret || tourEnCours();
-  $('#btn-demarrer-p2').title = pret ? '' : 'Tire la grille et attribue tous les thèmes';
+  $('#btn-demarrer-p2').title = pret ? '' : 'Tire la grille et attribue 2 thèmes à chaque joueur';
 }
 
 $('#btn-ordre-auto').addEventListener('click', () => action('quiz_admin_ordre_joueurs', { p_ids: null }));
@@ -356,7 +357,12 @@ $('#btn-tirer').addEventListener('click', (e) => {
 });
 $('#btn-demarrer-p2').addEventListener('click', (e) => {
   const ordre = [...etat.joueurs].sort((a, b) => a.rang - b.rang).map(j => j.nom).join(', ');
-  if (!confirm(`Démarrer la Phase 2 ? Ordre de passage : ${ordre}. Les thèmes et l'ordre seront figés.`)) return;
+  const libres = (etat.themes ?? []).filter(t => !t.joueur_id).map(t => t.theme);
+  const n = etat.joueurs.length;
+  const tours = etat.partie.nb_tours_p2 - (etat.partie.nb_tours_p2 % n);
+  if (!confirm(`Démarrer la Phase 2 ? Ordre de passage : ${ordre}. Les thèmes et l'ordre seront figés.`
+    + `\n${tours} tours (${tours / n} par joueur).`
+    + (libres.length ? `\nThèmes non choisis, leurs cases deviennent neutres : ${libres.join(', ')}.` : ''))) return;
   action('quiz_admin_demarrer_p2', {}, e.target);
 });
 
