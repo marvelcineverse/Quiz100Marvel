@@ -1,6 +1,7 @@
 // Écran viewer : 10 s pour répondre à chaque question, score perso, classements.
 import { rpc, configOk } from './supa.js';
 import { el, remplir, local, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, formatTemps, couleurEquipe, scoreEquipe, justification, rappelDefinitif, grille, memoActive, listeThemes, signatureThemes } from './jeu.js';
+import { blocRegles } from './regles.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_viewer_jeton';
@@ -128,7 +129,7 @@ function afficher(force = false) {
         el('h2', {}, partie.ecran === 'podium' ? 'Merci d\'avoir joué !' : partie.phase === 0 ? 'La partie va bientôt commencer' : 'Prochaine question dans un instant…'),
         el('p', { class: 'discret' }, `${etat.nb_viewers} viewer${etat.nb_viewers > 1 ? 's' : ''} connecté${etat.nb_viewers > 1 ? 's' : ''}`)),
       partie.phase === 1 && partie.ecran !== 'podium' ? listeThemes(etat) : null,
-      classements());
+      partie.phase === 0 ? blocRegles('viewer', etat) : classements());
     return;
   }
 

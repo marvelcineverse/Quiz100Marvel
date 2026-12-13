@@ -4,7 +4,7 @@
 
 - Carte « Viewers » côté admin (top 10, équipes).
 - Joueur : classement des joueurs (+ équipes en Phase 2) après chaque révélation.
-- Page « Comment jouer » (`regles.html`) + rappel « ta première réponse est définitive ».
+- Page « Comment jouer » (`regles.html`, versions viewer et joueur `?pour=joueur`), aussi affichée sur les écrans d'attente avant le début, + rappel « ta première réponse est définitive ».
 - Justification affichée partout à la révélation, si elle existe.
 - Mode test : réponses aléatoires et viewers fictifs (case « Mode test » dans les Réglages).
 - Phase 2 : liste des thèmes visible pendant la préparation, grille grise partout (thèmes jamais envoyés), étape « Mémorisation » (durée réglable), cases jouées révélées.

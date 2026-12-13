@@ -4,6 +4,7 @@ import {
   el, remplir, local, synchroniser, propositions, enteteTour, voyant, minuteur, maintenant, LETTRES, justification, rappelDefinitif, couleurEquipe,
   couleurJoueur, nomJoueur, formatTemps, grille, classement, scoreEquipe, memoActive, listeThemes, signatureThemes,
 } from './jeu.js';
+import { blocRegles } from './regles.js';
 
 const $ = (s) => document.querySelector(s);
 const CLE = 'quiz_joueur_jeton';
@@ -238,7 +239,8 @@ function attente() {
   }
   if (p.phase === 0) {
     return el('div', { class: 'attente' }, el('h2', {}, 'Tu es bien inscrit !'),
-      el('p', { class: 'discret' }, `Joueurs : ${etat.joueurs.map(j => j.nom).join(', ')}`));
+      el('p', { class: 'discret' }, `Joueurs : ${etat.joueurs.map(j => j.nom).join(', ')}`),
+      blocRegles('joueur', etat));
   }
   if (p.phase === 1) {
     return el('div', { class: 'attente' }, el('h2', {}, 'Prochaine question dans un instant…'),

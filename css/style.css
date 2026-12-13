@@ -308,3 +308,31 @@ details > summary { cursor: pointer; }
 .liste-themes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 6px; }
 .liste-themes li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-left: 4px solid var(--c); background: var(--fond-2); border-radius: 6px; font-size: .9rem; }
 .liste-themes li b { color: var(--c); white-space: nowrap; }
+
+/* Règles (page « Comment jouer » et écrans d'attente) */
+.onglets-regles { display: flex; gap: 6px; margin: 6px 0 14px; }
+.onglets-regles a { flex: 1; text-align: center; padding: 9px; border-radius: 999px; background: var(--fond-2); border: 1px solid var(--bord); color: var(--texte-2); text-decoration: none; font-weight: 600; }
+.onglets-regles a.actif { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+.regle h2 { display: flex; align-items: center; gap: 10px; margin-top: 0; }
+.regle-icone { display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--fond-3); font-size: 20px; }
+.regle p { margin: 0 0 8px; }
+.liste-icones { list-style: none; padding: 0 !important; margin: 0 0 8px; display: grid; gap: 8px; }
+.liste-icones li { position: relative; padding-left: 32px; }
+.liste-icones li > span:first-child { position: absolute; left: 0; top: 0; width: 24px; text-align: center; }
+.pastille-pts { display: inline-block; padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--vert) 22%, transparent); color: var(--vert); font-weight: 700; white-space: nowrap; }
+.qcm-exemple { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; font-size: .85rem; }
+.qcm-exemple span { padding: 7px 9px; border-radius: 8px; background: var(--fond-3); border: 1px solid var(--bord); color: var(--texte-2); }
+.qcm-exemple b { margin-right: 6px; color: var(--texte); }
+.qcm-exemple .choisi { border-color: var(--orange); color: var(--texte); background: color-mix(in srgb, var(--orange) 18%, var(--fond-3)); }
+.qcm-exemple i { font-style: normal; font-size: .75rem; color: var(--orange); margin-left: 4px; white-space: nowrap; }
+.phases { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.phase { position: relative; display: grid; gap: 3px; justify-items: start; padding: 10px 12px; border-radius: 10px; background: var(--fond-3); overflow: hidden; }
+.phase span:not(.phase-num):not(.pastille-pts) { color: var(--texte-2); font-size: .85rem; }
+.phase-num { position: absolute; right: 8px; top: -8px; font-family: var(--police-titre); font-size: 64px; line-height: 1; color: var(--rouge); opacity: .25; }
+.memo-exemple { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 12px; text-align: center; }
+.memo-exemple small { color: var(--texte-2); font-size: .75rem; }
+.memo-exemple .fleche { font-size: 22px; color: var(--texte-2); }
+.mini-grille { display: grid; grid-template-columns: repeat(2, 38px); gap: 4px; margin: 0 auto 4px; width: max-content; }
+.mini-grille span { height: 32px; display: grid; place-items: center; border-radius: 6px; font-size: .72rem; font-weight: 700; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 35%, var(--fond-2)); }
+.regles-attente { padding: 0; margin-top: 18px; text-align: left; width: 100%; }
+.regles-titre { text-align: center; font-size: 1.05rem; color: var(--texte-2); margin: 6px 0 12px; }
