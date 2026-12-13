@@ -320,7 +320,8 @@ details > summary { cursor: pointer; }
 .liste-icones li { position: relative; padding-left: 32px; }
 .liste-icones li > span:first-child { position: absolute; left: 0; top: 0; width: 24px; text-align: center; }
 .pastille-pts { display: inline-block; padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--vert) 22%, transparent); color: var(--vert); font-weight: 700; white-space: nowrap; }
-.qcm-exemple { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; font-size: .85rem; }
+.qcm-exemple { display: grid; gap: 6px; margin-top: 10px; font-size: .85rem; }
+.qcm-exemple-question { margin: 0 0 2px !important; font-weight: 700; font-size: .95rem; }
 .qcm-exemple span { padding: 7px 9px; border-radius: 8px; background: var(--fond-3); border: 1px solid var(--bord); color: var(--texte-2); }
 .qcm-exemple b { margin-right: 6px; color: var(--texte); }
 .qcm-exemple .choisi { border-color: var(--orange); color: var(--texte); background: color-mix(in srgb, var(--orange) 18%, var(--fond-3)); }

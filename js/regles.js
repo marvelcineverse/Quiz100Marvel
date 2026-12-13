@@ -10,8 +10,11 @@ const pts = (n) => `<span class="pastille-pts">+${n} pt${n > 1 ? 's' : ''}</span
 // Mini-QCM d'exemple : montre qu'un toucher valide aussitôt
 const qcmExemple = `
   <div class="qcm-exemple" aria-hidden="true">
-    <span><b>A</b> Asgard</span><span class="choisi"><b>B</b> Wakanda <i>✓ validé</i></span>
-    <span><b>C</b> Sokovie</span><span><b>D</b> Xandar</span>
+    <p class="qcm-exemple-question">Dans le MCU, la Civil War démarre suite aux Accords de Sokovie. Quelle en est la raison dans les comics ?</p>
+    <span><b>A</b> Les Accords de Sokovie</span>
+    <span class="choisi"><b>B</b> L'obligation pour les héros de dévoiler leur identité <i>✓ validé</i></span>
+    <span><b>C</b> Wilson Fisk est devenu Maire de New York</span>
+    <span><b>D</b> Landri qui a quitté 100% Marvel</span>
   </div>`;
 
 function avertissement() {
