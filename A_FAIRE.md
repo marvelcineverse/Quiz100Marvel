@@ -9,6 +9,7 @@
 - Mode test : réponses aléatoires et viewers fictifs (case « Mode test » dans les Réglages).
 - Phase 2 : liste des thèmes visible pendant la préparation, grille grise partout (thèmes jamais envoyés), étape « Mémorisation » (durée réglable), cases jouées révélées.
 
-## Autres pistes
+## Test de charge (13/12)
 
-- Test de charge sur Supabase : le script est prêt. Il faut une partie de test en Phase 1, et vérifier la limite de connexions temps réel (spend cap, « Max concurrent clients »).
+- 600 viewers simulés + 1 joueur, 4 questions de Phase 1 : 600/600 viewers ont reçu chaque question (retard max 32 ms), 2 400 votes sans erreur (p95 < 0,7 s), scores à jour, aucune coupure.
+- Supabase Realtime : « Max concurrent clients » passé de 200 à 1 000. La limite de 100 événements/s n'a pas freiné la diffusion à 600 viewers.
