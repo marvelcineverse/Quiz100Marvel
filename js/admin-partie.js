@@ -4,6 +4,7 @@ import {
   el, remplir, synchroniser, propositions, enteteTour, minuteur, maintenant, voyant, LETTRES,
   couleurJoueur, couleurEquipe, scoreEquipe, nomJoueur, nomCase, formatTemps, classement, grille, memoActive,
 } from './jeu.js';
+import { reglesViewer, reglesJoueur } from './regles.js';
 
 const $ = (s) => document.querySelector(s);
 let code = null;
@@ -443,8 +444,33 @@ $('#dlg-departage').addEventListener('close', () => {
   action('quiz_admin_departage', { p_joueurs: ids });
 });
 
+// ------------------------------------------------------------ règles
+let reglesPour = 'viewer';
+let cleRegles = null;
+let phaseRegles = null;
+function afficherRegles() {
+  const r = etat?.reglages ?? {};
+  const opts = { nbBonus: r.nb_bonus ?? 3, duree: r.duree_viewers ?? 10, ptsVol: r.pts_vol ?? 2, ptsDroit: r.pts_droit ?? 1 };
+  const optsPour = reglesPour === 'joueur'
+    ? { ...opts, ptsP1: r.pts_p1 ?? 1, ptsP2: r.pts_p2 ?? 2 }
+    : { ...opts, ptsP1: r.pts_viewer_p1 ?? 1, ptsP2: r.pts_viewer_p2 ?? 2 };
+  const phase = etat?.partie?.phase ?? 0;
+  if (phase !== phaseRegles) { phaseRegles = phase; $('#bloc-regles').open = phase === 0; } // ouvertes avant le début
+  const cle = `${reglesPour}-${JSON.stringify(optsPour)}`;
+  if (cle === cleRegles) return;
+  cleRegles = cle;
+  $('#regles-admin').innerHTML = reglesPour === 'joueur' ? reglesJoueur(optsPour) : reglesViewer(optsPour);
+  document.querySelectorAll('#bloc-regles [data-pour]').forEach(a => a.classList.toggle('actif', a.dataset.pour === reglesPour));
+}
+document.querySelectorAll('#bloc-regles [data-pour]').forEach(a => a.addEventListener('click', (e) => {
+  e.preventDefault();
+  reglesPour = a.dataset.pour;
+  afficherRegles();
+}));
+
 // ------------------------------------------------------------ synchro
 function afficherTout() {
+  afficherRegles();
   afficherPartie();
   afficherViewers();
   afficherTour();
